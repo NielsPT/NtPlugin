@@ -35,6 +35,7 @@
 #include "utils.h"
 
 #include <cstddef>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -128,10 +129,17 @@ void _openManualInBrowser() {
 
   auto bundlePath = binPath.substr(0, pos);
   auto manPath    = bundlePath + "/Contents/Resources/manual.html";
-  DBG(NTFX_PLUGIN_NAME + ": Opening manual at '" + manPath + "'.");
-
+  std::string url;
+  if (!std::filesystem::exists(manPath)) {
+    DBG(NTFX_PLUGIN_NAME + ": Manual not found at '" + manPath
+        + "'. Redirecting to NTlyd website.");
+    url = "https://www.ntlyd.dk/ntfx/manuals/index.html";
+  } else {
+    DBG(NTFX_PLUGIN_NAME + ": Opening manual at '" + manPath + "'.");
+    url = "file://" + manPath;
+  }
 #if JUCE_WEB_BROWSER
-  new ManualWindow("file://" + manPath);
+  new ManualWindow(url);
 #else
   juce::String cmd = "xdg-open ";
   #if JUCE_MAC
@@ -139,7 +147,7 @@ void _openManualInBrowser() {
   #elif JUCE_WINDOWS
   cmd = "start msedge ";
   #endif
-  auto st = cmd + manPath;
+  auto st = cmd + url;
   system(st.toRawUTF8());
 #endif
 }
