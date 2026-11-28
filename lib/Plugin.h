@@ -122,6 +122,12 @@ struct Plugin : public ComponentBase<Audio> {
   signal_t xSc { 0 };
 
   /**
+   * @brief Latency in measured in samples. Reported to the host for latency
+   * compensation.
+   */
+  size_t latency { 0 };
+
+  /**
    * @brief Set this to true if you want to force an update of the UI
    */
   bool uiNeedsUpdate { false };
@@ -132,10 +138,11 @@ struct Plugin : public ComponentBase<Audio> {
   bool isInitialized { false };
 
   /**
-   * @brief Latency in measured in samples. Reported to the host for latency
-   * compensation.
+   * @brief If this is true, the plugin is running in mono. This defaults to
+   * false and is set by the wrapper if mono input in detected.
+   *
    */
-  size_t latency { 0 };
+  bool monoMode { false };
 
   /**
    * @brief Called by the wrapper whenever the tempo changes.

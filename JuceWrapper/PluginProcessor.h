@@ -100,7 +100,6 @@ struct Processor : public juce::AudioProcessor {
   NtFx::Src::SampleRateConverter src;
   juce::AudioProcessorValueTreeState _paramLayout;
   signal_t _fsBase = 1;
-  bool monoMode { false };
   bool paramsAreLoaded { false };
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Processor)

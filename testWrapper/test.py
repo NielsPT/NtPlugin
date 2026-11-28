@@ -353,7 +353,7 @@ def plotImpulse(
         fs,
         f"{filename}{SEPARATOR}phase.png",
         legends,
-        [-np.pi, np.pi],
+        [-(np.pi + 0.1), (np.pi + 0.1)],
         "Phase / radians",
         expectedExists,
     )

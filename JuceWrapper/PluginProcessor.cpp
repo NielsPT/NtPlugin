@@ -58,7 +58,7 @@ void Processor::changeProgramName(int, const juce::String&) { }
 void Processor::prepareToPlay(double sampleRate, int) {
   if (this->getMainBusNumInputChannels() == 1) {
     DBG(NTFX_PLUGIN_NAME + ": Running in mono mode.");
-    this->monoMode           = true;
+    this->plug.monoMode      = true;
     this->plug.uiNeedsUpdate = true;
   }
   if (sampleRate == 0.0) { return; }
@@ -109,13 +109,13 @@ void Processor::processBlock(
   }
 
   float* p_r = nullptr;
-  if (!this->monoMode) {
+  if (!this->plug.monoMode) {
     if (buffer.getNumChannels() >= 2) { p_r = buffer.getWritePointer(1); }
     if (!p_r) {
       DBG(NTFX_PLUGIN_NAME
           + ": ERROR: Late mono mode change. The number of input channels "
             "changed while processing audio.");
-      this->monoMode           = true;
+      this->plug.monoMode      = true;
       this->plug.uiNeedsUpdate = true;
     }
   }

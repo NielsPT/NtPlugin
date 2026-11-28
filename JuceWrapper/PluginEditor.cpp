@@ -566,7 +566,7 @@ void Editor::_placeTitleBar(juce::Rectangle<int>& area) {
 }
 
 void Editor::_placeMeters(juce::Rectangle<int>& area) {
-  this->meters.setOnlyShowLeft(this->proc.monoMode);
+  this->meters.setOnlyShowLeft(this->proc.plug.monoMode);
   auto meterArea = area.removeFromLeft(
       int(float(this->meters.getMinimalWidth()) * this->uiScale));
   this->meters.setFontSize(

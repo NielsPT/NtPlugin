@@ -29,7 +29,7 @@
 #include <cstddef>
 
 struct ntDeEsser final : public NtFx::Plugin {
-  enum class Mode { wide, shelf, bell };
+  enum class Mode { bell, shelf, wide };
   NtFx::Delay::Short<10.0> dl;
   NtFx::Comp::PeakSideChainLin sc;
   NtFx::Biquad::EqBand scBpf;
@@ -95,7 +95,7 @@ struct ntDeEsser final : public NtFx::Plugin {
       {
           .p_val   = (int*)&this->mode,
           .name    = "Mode",
-          .options = { "Wideband", "Shelf", "Bell" },
+          .options = { "Bell", "Shelf", "Wideband" },
       },
     };
     this->toggles = {
