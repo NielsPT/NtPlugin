@@ -12,9 +12,25 @@ This plugin does not employ analog modelling. it's only the same fitlers/block
 in a digital implementation, so the graininess of the bucket brigades of the
 original device is not modeled, nor are the nonlinearities of the transistors.
 
-## Controls
-
 ![ntKleinReverb](img/ntKleinReverb.png)
+
+## General Controls
+
+Each plugin is this bundle has a number of general controls, placed at the top
+of the UI on the gray bar. These include:
+
+- **UI Scale**: Make the GUI smaller if you need the screen real estate or
+  larger if you have bad eye sight and need it larger.
+- **Theme**: Dark or light theme.
+- **Oversampling**: User selectable oversampling. Makes more or less sense based
+  on which plugin is used. For the soft clippers (ntTransformer and ntSoftClip),
+  enabling this greatly increases the audio quality. For delays and reverbs,
+  such as ntChorus, the CPU and memory usage explodes without a large benefit.
+
+To the right of the controls, the plugin name and version is displayed and to
+the right of this, the **?** button opens the manual for that plugin.
+
+## Controls
 
 The image above displays the UI of the plugin. The three main controls are:
 

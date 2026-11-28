@@ -125,8 +125,8 @@ struct ntReverb final : public NtFx::Plugin {
   }
 
   void update() noexcept override {
-    conformBeginEnd(tail);
-    conformBeginEnd(early);
+    conformBeginEnd(this->tail);
+    conformBeginEnd(this->early);
     this->gEarly_lin = NtFx::invDb(this->gEarly_db);
     this->gTail_lin  = NtFx::invDb(this->gTail_db);
     this->gDry_lin   = NtFx::invDb(this->gDry_db);
