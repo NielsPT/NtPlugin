@@ -81,7 +81,7 @@ struct ntSoftClip final : public NtFx::Plugin {
     }
     auto yTilt = this->preTilt.process(x);
     auto yPreemph =
-        x + this->preemphLpf.process(yTilt) * this->_preemphGain_lin;
+        yTilt + this->preemphLpf.process(yTilt) * this->_preemphGain_lin;
     auto xClip = yPreemph;
     Audio yClip { 0 };
     switch (this->mode) {
