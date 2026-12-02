@@ -17,6 +17,8 @@ struct ntSoftClip final : public NtFx::Plugin {
     thirdAntialias,
     fifthAntialias,
   };
+  NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::lpf> preemphLpf;
+  NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::hpf> deemphHpf;
   NtFx::Clip::SoftAntialias3 clipA3;
   NtFx::Clip::SoftAntialias5 clipA5;
   // NtFx::Clip::Second second;
@@ -31,12 +33,14 @@ struct ntSoftClip final : public NtFx::Plugin {
   signal_t gain_db { 0 };
   signal_t trim_db { 0 };
   signal_t trim_lin { 1 };
+  signal_t _preemphGain_lin { 0 };
   bool lpfEnable { false };
   bool bypassEnable { false };
 
   ntSoftClip() {
     this->primaryKnobs = {
       { &this->preTilt.tilt_db, "Tilt", " dB/decade", -20, 20 },
+      { &this->deemphHpf.fc_hz, "LF drive onset", " Hz", 20, 200 },
       { &this->gain_db, "Drive", " dB", -24, 24 },
       { &this->lpf.fc_hz, "LPF", " Hz", 20, 22e3, 2e3 },
     };
@@ -63,7 +67,9 @@ struct ntSoftClip final : public NtFx::Plugin {
           },
       },
     };
-    this->lpf.fc_hz = 22e3;
+    this->lpf.fc_hz        = 22e3;
+    this->preemphLpf.fc_hz = 20;
+    this->deemphHpf.fc_hz  = 20;
     this->updateDefaults();
   }
 
@@ -74,40 +80,45 @@ struct ntSoftClip final : public NtFx::Plugin {
       return x;
     }
     auto yTilt = this->preTilt.process(x);
+    auto yPreemph =
+        x + this->preemphLpf.process(yTilt) * this->_preemphGain_lin;
+    auto xClip = yPreemph;
     Audio yClip { 0 };
     switch (this->mode) {
     case Mode::thirdAntialias:
-      yClip = this->clipA3.process(yTilt);
+      yClip = this->clipA3.process(xClip);
       break;
     case Mode::fifthAntialias:
-      yClip = this->clipA5.process(yTilt);
+      yClip = this->clipA5.process(xClip);
       break;
     // case Mode::second:
-    //   yClip = this->second.process(x);
+    //   yClip = this->second.process(xClip);
     //   break;
     case Mode::third:
-      yClip = this->clip3.process(yTilt);
+      yClip = this->clip3.process(xClip);
       break;
     case Mode::fifth:
-      yClip = this->clip5.process(yTilt);
+      yClip = this->clip5.process(xClip);
       break;
     case Mode::hard:
-      yClip = this->hard.process(yTilt);
+      yClip = this->hard.process(xClip);
       break;
     case Mode::alt1:
-      yClip = this->alt1.process(yTilt);
+      yClip = this->alt1.process(xClip);
       break;
     }
-    Audio y = this->postTilt.process(yClip) * this->trim_lin;
+    auto yDeemph = this->deemphHpf.process(yClip);
+    Audio y      = this->postTilt.process(yDeemph) * this->trim_lin;
     if (this->lpfEnable) { y = this->lpf.process(y); }
     this->updatePeakLevel(1, y);
     return y;
   }
 
   void update() noexcept override {
-    this->trim_lin       = NtFx::invDb(this->trim_db);
-    this->clipA3.gain_db = this->gain_db;
-    this->clipA5.gain_db = this->gain_db;
+    this->_preemphGain_lin = this->deemphHpf.fc_hz / 20 - 1;
+    this->trim_lin         = NtFx::invDb(this->trim_db);
+    this->clipA3.gain_db   = this->gain_db;
+    this->clipA5.gain_db   = this->gain_db;
     // this->second.gain_db = this->gain_db;
     this->clip3.gain_db = this->gain_db;
     this->clip5.gain_db = this->gain_db;
@@ -124,6 +135,8 @@ struct ntSoftClip final : public NtFx::Plugin {
     this->postTilt.tilt_db = -this->preTilt.tilt_db;
     this->preTilt.update();
     this->postTilt.update();
+    this->preemphLpf.update();
+    this->deemphHpf.update();
   }
 
   void reset(signal_t fs) noexcept override {
@@ -138,6 +151,8 @@ struct ntSoftClip final : public NtFx::Plugin {
     this->lpf.reset(fs);
     this->preTilt.reset(fs);
     this->postTilt.reset(fs);
+    this->preemphLpf.reset(fs);
+    this->deemphHpf.reset(fs);
     this->update();
   }
 };
