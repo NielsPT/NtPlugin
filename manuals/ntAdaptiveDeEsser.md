@@ -27,7 +27,7 @@ of the UI on the gray bar. These include:
   such as ntChorus, the CPU and memory usage explodes without a large benefit.
 
 To the right of the controls, the plugin name and version is displayed and to
-the right of this, the **?** button opens the manual for that plugin.
+the right of this, the **?** button opens the manual for the plugin.
 
 ## Toggles
 
