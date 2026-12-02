@@ -830,7 +830,7 @@ def _readAndPlotTestResults(testFileName: str, fs: float, show: bool):
         if (
             "impulse" in results
             and results["impulse"]
-            and np.any(np.isnan(np.concatenate(results["impulse"])))
+            and not np.all(np.isreal(np.concatenate(results["impulse"])))
         ):
             print(f"{RED}{testFileName}: NaN in impulse.{BLACK}")
     except ValueError:

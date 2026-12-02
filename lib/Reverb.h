@@ -85,24 +85,22 @@ namespace Reverb {
 
   template <double s_tMax_ms = 13.0>
   struct SchroederAllPass final : public ComponentBase<Audio> {
-    Delay::Short<s_tMax_ms> xDl;
-    Audio yState { 0 };
-    signal_t g_lin { 0.707 };
+    Delay::Short<s_tMax_ms> _dl;
+    Audio _yState { 0 };
+    signal_t g_lin { 0.5 };
     signal_t t_ms { 6 };
     Audio process(Audio x) noexcept override {
-      auto tmp =
-          -this->g_lin * x + this->xDl.process(x + this->g_lin * this->yState);
-      this->yState = tmp;
-      return tmp;
+      return this->_yState = this->_dl.process(x + this->g_lin * this->_yState)
+          - this->g_lin * x;
     }
     void update() noexcept override {
       if (this->t_ms > s_tMax_ms) { this->t_ms = s_tMax_ms; }
-      this->xDl.t_ms = this->t_ms;
-      this->xDl.update();
+      this->_dl.t_ms = this->t_ms;
+      this->_dl.update();
     }
     void reset(signal_t fs) noexcept override {
       this->_fs = fs;
-      this->xDl.reset(fs);
+      this->_dl.reset(fs);
       this->update();
     }
   };
@@ -139,7 +137,7 @@ namespace Reverb {
   struct DelayNetwork final : public ComponentBase<Audio> {
     std::array<Delay::Short<tMax_ms, signal_t>, n> _dls;
     Delay::Mod mod;
-    FirstOrder::Filter<FirstOrder::Shape::hpf, Audio> dcBlock;
+    // FirstOrder::Filter<FirstOrder::Shape::hpf, Audio> dcBlock;
     std::array<FirstOrder::Filter<FirstOrder::Shape::hpf, signal_t>, n> dampHpf;
     std::array<FirstOrder::Filter<FirstOrder::Shape::lpf, signal_t>, n> multLpf;
     std::array<signal_t, n> _state;
@@ -156,8 +154,8 @@ namespace Reverb {
     signal_t fLfMult { 200 };
 
     Audio process(Audio x) noexcept override {
-      auto yDcBlock = this->dcBlock.process(x);
-      auto yMod     = this->mod.process(yDcBlock);
+      // auto yDcBlock = this->dcBlock.process(x);
+      auto yMod = this->mod.process(x);
       std::array<signal_t, n> yDls;
       for (size_t i = 0; i < n; i += 4) { this->_state[i] += yMod.r; }
       for (size_t i = 1; i < n; i += 4) { this->_state[i] += yMod.l; }
@@ -174,8 +172,8 @@ namespace Reverb {
         this->_state[i] = yDamp * this->_a[i] + yMult;
       }
       Audio y;
-      for (size_t i = 2; i < n; i += 4) { y.l += yDls[i]; }
-      for (size_t i = 3; i < n; i += 4) { y.r += yDls[i]; }
+      for (size_t i = 2; i < n; i += 4) { y.l += yDls[i] * 4 / gcem::sqrt(n); }
+      for (size_t i = 3; i < n; i += 4) { y.r += yDls[i] * 4 / gcem::sqrt(n); }
       return y;
     }
     void update() noexcept override {
@@ -202,17 +200,17 @@ namespace Reverb {
       this->mod.update();
       for (size_t i = 0; i < n; i++) { this->dampHpf[i].update(); }
       for (size_t i = 0; i < n; i++) { this->multLpf[i].update(); }
-      this->dcBlock.update();
+      // this->dcBlock.update();
     }
     void reset(signal_t fs) noexcept override {
-      this->_fs           = fs;
-      this->dcBlock.fc_hz = 10;
+      this->_fs = fs;
+      // this->dcBlock.fc_hz = 10;
       std::fill(this->_state.begin(), this->_state.end(), 0);
       for (size_t i = 0; i < n; i++) { this->_dls[i].reset(fs); }
       for (size_t i = 0; i < n; i++) { this->dampHpf[i].reset(fs); }
       for (size_t i = 0; i < n; i++) { this->multLpf[i].reset(fs); }
       this->mod.reset(fs);
-      this->dcBlock.reset(fs);
+      // this->dcBlock.reset(fs);
       this->update();
     }
   };
