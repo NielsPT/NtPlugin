@@ -78,7 +78,7 @@ sudo dnf install -y g++ git cmake alsa-lib-devel jack-audio-connection-kit-devel
 - To test the install, type
 
 ```sh
-cmake -B build -S JuceWrapper -DNTFX_PLUGIN=gainExample
+cmake -B build -S JuceWrapper -DNTFX_PLUGIN=ntUtils
 cmake --build build
 ```
 
@@ -170,7 +170,7 @@ Cmake.
 "cmake.configureArgs": [
     // Insert your plugin name. REMEMBER to update when switching plugins or
     // one plugin will overwrite another under a wrong name and you're fucked.
-    "-DNTFX_PLUGIN=gainExample"
+    "-DNTFX_PLUGIN=ntUtils"
   ],
 ```
 
@@ -190,9 +190,9 @@ Cmake.
       // These don't have to be changed when switching plugins.
       // They are only there to keep intellisense happy.
       "defines": [
-        "JucePlugin_Name=\"gainExample\"",
-        "NTFX_PLUGIN=gainExample",
-        "NTFX_PLUGIN_FILE=\"plugins/gainExample.h\""
+        "JucePlugin_Name=\"ntUtils\"",
+        "NTFX_PLUGIN=ntUtils",
+        "NTFX_PLUGIN_FILE=\"plugins/ntUtils.h\""
       ],
     }
   ],

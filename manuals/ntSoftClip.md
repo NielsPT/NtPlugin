@@ -34,6 +34,9 @@ The primary controls include:
   de-emphasis filter after the wave shaper. Positive settings will generate more
   distortion at high frequencies while negative will increase distortion to the
   lower frequencies.
+- **LF drive onset** Controls a pre-emphasis filter that increases distortion by
+  6dB/octave below the set frequency. Useful for simulating the way a
+  transformer has increasing distortion towards low frequencies.
 - **Drive** controls the amount of distortion the algorithm genartes.
 - **LPF** controls the cutoff frequency of the optional low pass filter on the
   output, useful for emulation guitar effects.
