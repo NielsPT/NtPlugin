@@ -1,6 +1,12 @@
 CompileFlags:
   Add:
     - "-DNTFX_FS=48e3"
-    # - "-DNTFX_MONO=1"
-    - -Ilib
-    - -Ilib/gcem/include
+    # - "-Ilib/gcem/include"
+    # - "-I../../lib/gcem/include"
+    - -Wimplicit-float-conversion
+    - -Wfloat-conversion
+    - -Wimplicit-fixed-point-conversion
+    - -Wimplicit-int-float-conversion
+    - -Wno-missing-field-initializers
+    - -Wno-float-equal
+    - -Wsign-conversion

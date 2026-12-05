@@ -40,7 +40,7 @@ struct ComponentBase {
    * @brief Sample rate of component.
    *
    */
-  float fs { 48e3 };
+  signal_t _fs { 1 };
 
   /**
    * @brief Called for every sample as audio is processed.
@@ -63,10 +63,10 @@ struct ComponentBase {
    *
    * @param fs Sample rate. If you need it for calculateCoeffs, store it.
    */
-  virtual void reset(float fs) noexcept {
-    this->fs = fs;
+  virtual void reset(signal_t fs) noexcept {
+    this->_fs = fs;
     this->update();
-  };
+  }
 };
 
 /**
@@ -81,24 +81,27 @@ struct StereoComponent : public ComponentBase<Stereo<signal_t>> {
   component_t l;
   component_t r;
 
-  virtual Stereo<signal_t> process(Stereo<signal_t> x) noexcept override {
+  Stereo<signal_t> process(Stereo<signal_t> x) noexcept override {
     return { this->l.process(x.l), this->r.process(x.r) };
   }
 
-  virtual void update() noexcept override {
+  void update() noexcept override {
     this->l.update();
     this->r.update();
   }
 
-  virtual void reset(float fs) noexcept override {
+  void reset(signal_t fs) noexcept override {
     this->l.reset(fs);
     this->r.reset(fs);
+    this->update();
   }
 };
 
 /**
- * @brief Wraps two objects of type Component<signal_t> as a
- * Component<Audio> and calls through the both objects.
+ * @brief Wraps an object of type Component<signal_t> as a
+ * Component<Audio> and calls through the objects.
+ * Makes nesting of template parameters consistent for mono and stereo
+ * components.
  *
  * @tparam signal_t Datatype for signal. Must be a floating point type.
  * @tparam component_t Type of Component to wrap.
@@ -106,14 +109,14 @@ struct StereoComponent : public ComponentBase<Stereo<signal_t>> {
 template <typename signal_t, typename component_t>
 struct MonoComponent : public ComponentBase<Mono<signal_t>> {
   component_t l;
-  virtual Mono<signal_t> process(Mono<signal_t> x) noexcept override {
+  Mono<signal_t> process(Mono<signal_t> x) noexcept override {
     return this->l.process(x.l);
   }
 
-  virtual void update() noexcept override { this->l.update(); }
-  virtual void reset(float fs) noexcept override { this->l.reset(fs); }
+  void update() noexcept override { this->l.update(); }
+  void reset(signal_t fs) noexcept override { this->l.reset(fs); }
 };
 
-template <typename signal_t, typename component_t>
-using AudioComponent = StereoComponent<signal_t, component_t>;
+// template <typename signal_t, typename component_t>
+// using AudioComponent = StereoComponent<signal_t, component_t>;
 } // namespace NtFx

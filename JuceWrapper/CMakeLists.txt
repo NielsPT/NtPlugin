@@ -40,15 +40,13 @@ add_subdirectory(JUCE) # If you've put JUCE in a subdirectory called JUCE
 # add_subdirectory(lib)
 # add_subdirectory(plugins)
 
+set(NTFX_FORMATS AU VST3 Standalone)
+
 # If you are building a VST2 or AAX plugin, CMake needs to be told where to find these SDKs on your
 # system. This setup should be done before calling `juce_add_plugin`.
 # juce_set_vst2_sdk_path(...)
 # If you want to build AAX plugins, you need to provide this directory.
 set(NTFX_AAX_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/aax-sdk-2-9-0")
-
-
-set(NTFX_FORMATS AU VST3 Standalone)
-
 if(EXISTS ${NTFX_AAX_SDK_DIR})
   juce_set_aax_sdk_path(${NTFX_AAX_SDK_DIR})
   list(APPEND NTFX_FORMATS AAX)
@@ -97,10 +95,10 @@ if(WIN32)
 endif()
 
 if(NOT DEFINED NTFX_AAX_CATEGORY)
-  set(NTFX_AAX_CATEGORY Effect)
+  set(NTFX_AAX_CATEGORY)
 endif()
 if(NOT DEFINED NTFX_VST3_CATEGORY)
-  set(NTFX_VST3_CATEGORY Fx)
+  set(NTFX_VST3_CATEGORY)
 endif()
 
 # TODO: Icon
@@ -124,16 +122,16 @@ juce_add_plugin(${NTFX_PLUGIN}
   AAX_CATEGORY ${NTFX_AAX_CATEGORY}
   VST3_CATEGORIES ${NTFX_VST3_CATEGORY}
 )
-# AU_MAIN_TYPE Should be one of: kAudioUnitType_Effect, kAudioUnitType_FormatConverter, kAudioUnitType_Generator, 
-# kAudioUnitType_MIDIProcessor, kAudioUnitType_Mixer, kAudioUnitType_MusicDevice, kAudioUnitType_MusicEffect, 
+# AU_MAIN_TYPE Should be one of: kAudioUnitType_Effect, kAudioUnitType_FormatConverter, kAudioUnitType_Generator,
+# kAudioUnitType_MIDIProcessor, kAudioUnitType_Mixer, kAudioUnitType_MusicDevice, kAudioUnitType_MusicEffect,
 # kAudioUnitType_OfflineEffect, kAudioUnitType_Output, kAudioUnitType_Panner
-# AAX_CATEGORY Should be one or more of: None, EQ, Dynamics, PitchShift, Reverb, Delay, Modulation, Harmonic, 
-# NoiseReduction, Dither, SoundField, HWGenerators, SWGenerators, WrappedPlugin, Effect, and MIDIEffect. 
-# You may also add the prefix AAX_ePlugInCategory_. Defaults to MIDIEffect when IS_MIDI_EFFECT is TRUE, 
+# AAX_CATEGORY Should be one or more of: None, EQ, Dynamics, PitchShift, Reverb, Delay, Modulation, Harmonic,
+# NoiseReduction, Dither, SoundField, HWGenerators, SWGenerators, WrappedPlugin, Effect, and MIDIEffect.
+# You may also add the prefix AAX_ePlugInCategory_. Defaults to MIDIEffect when IS_MIDI_EFFECT is TRUE,
 # SWGenerators when IS_SYNTH is TRUE, otherwise None.
-# VST3_CATEGORIES Should be one or more, separated by spaces, of the following: Fx, Instrument, Analyzer, 
-# Delay, Distortion, Drum, Dynamics, EQ, External, Filter, Generator, Mastering, Modulation, Mono, Network, 
-# NoOfflineProcess, OnlyOfflineProcess, OnlyRT, Pitch Shift, Restoration, Reverb, Sampler, Spatial, Stereo, 
+# VST3_CATEGORIES Should be one or more, separated by spaces, of the following: Fx, Instrument, Analyzer,
+# Delay, Distortion, Drum, Dynamics, EQ, External, Filter, Generator, Mastering, Modulation, Mono, Network,
+# NoOfflineProcess, OnlyOfflineProcess, OnlyRT, Pitch Shift, Restoration, Reverb, Sampler, Spatial, Stereo,
 # Surround, Synth, Tools, Up-Downmix. Defaults to Instrument Synth if IS_SYNTH is TRUE. Otherwise defaults to Fx.
 
 # AU_MAIN_TYPE kAudioUnitType_Effect
@@ -177,10 +175,28 @@ target_sources(${NTFX_PLUGIN}
 # definitions will be visible both to your code, and also the JUCE module code, so for new
 # definitions, pick unique names that are unlikely to collide! This is a standard CMake command.
 
+
+
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+  set(NTFX_WEB_BROWSER "JUCE_WEB_BROWSER=1")
+else()
+  # set(NTFX_WEBKIT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/microsoft.web.webview2.1.0.4370.26")
+  # if(EXISTS ${NTFX_WEBKIT_DIR})
+  # set(NTFX_WEB_BROWSER "JUCE_WEB_BROWSER=1")
+  # message(STATUS "Building with integrated web browser.")
+  # else()
+  set(NTFX_WEB_BROWSER "JUCE_WEB_BROWSER=0")
+  message(STATUS "Building without integrated web browser.")
+  # endif()
+endif()
+
 target_compile_definitions(${NTFX_PLUGIN}
   PUBLIC
   # JUCE_WEB_BROWSER and JUCE_USE_CURL would be on by default, but you might not need them.
-  JUCE_WEB_BROWSER=0 # If you remove this, add `NEEDS_WEB_BROWSER TRUE` to the `juce_add_plugin` call
+  # JUCE_WEB_BROWSER=1 # If you remove this, add `NEEDS_WEB_BROWSER TRUE` to the `juce_add_plugin` call
+  ${NTFX_WEB_BROWSER}
+  JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
   JUCE_USE_CURL=0 # If you remove this, add `NEEDS_CURL TRUE` to the `juce_add_plugin` call
   JUCE_VST3_CAN_REPLACE_VST2=0
   DONT_SET_USING_JUCE_NAMESPACE=1
@@ -210,7 +226,7 @@ target_link_libraries(${NTFX_PLUGIN}
   PUBLIC
   juce::juce_recommended_config_flags
   juce::juce_recommended_lto_flags
-  # juce::juce_recommended_warning_flags
+  juce::juce_recommended_warning_flags
 )
 
 target_include_directories(${NTFX_PLUGIN} PRIVATE .. ../lib/gcem/include)
@@ -221,6 +237,41 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Windows")
   add_subdirectory(tests)
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+  set(VENV_PYTHON "${CMAKE_SOURCE_DIR}/../.venv/Scripts/python")
+else()
+  set(VENV_PYTHON "${CMAKE_SOURCE_DIR}/../.venv/bin/python")
+endif()
+
+# Build a list of only the targets that actually exist
+set(EXISTING_FORMAT_TARGETS "")
+foreach(FMT VST3 Standalone AAX AU VST2)
+  # Check if the target was actually created by juce_add_plugin
+  if(TARGET ${NTFX_PLUGIN}_${FMT})
+    list(APPEND EXISTING_FORMAT_TARGETS ${NTFX_PLUGIN}_${FMT})
+  endif()
+endforeach()
+
+# Verify we found something, otherwise the script won't run
+if(NOT EXISTING_FORMAT_TARGETS)
+  message(FATAL_ERROR "No plugin format targets found for ${NTFX_PLUGIN}")
+endif()
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+  add_custom_command(TARGET ${NTFX_PLUGIN} POST_BUILD
+    COMMAND ${VENV_PYTHON} -c
+    "from ntPlugin import build; build.storeManual('${NTFX_PLUGIN}')"
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/..
+    VERBATIM)
+else()
+  add_custom_target(ntfx_store_manual ALL
+    COMMAND ${VENV_PYTHON} -c
+    "from ntPlugin import build; build.storeManual('${NTFX_PLUGIN}')"
+    DEPENDS ${EXISTING_FORMAT_TARGETS}
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/..
+    VERBATIM
+  )
+endif()
 # `juce_generate_juce_header` will create a JuceHeader.h for a given target, which will be generated
 # into your build tree. This should be included with `#include "JuceHeader.h"`. The include path for
 # this header will be automatically added to the target. The main function of the JuceHeader is to
@@ -228,3 +279,30 @@ endif()
 # probably don't need to call this.
 
 # juce_generate_juce_header(${NTFX_PLUGIN})
+
+
+# if(JUCE_WEB_BROWSER)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # On Linux, WebKit is external and versioned. We must find it.
+  find_package(PkgConfig REQUIRED)
+
+  # Try 4.1 first (Fedora 40+), fallback to 4.0 (older distros)
+  pkg_check_modules(WEBCORE webkit2gtk-4.1)
+  if(NOT WEBCORE_FOUND)
+    pkg_check_modules(WEBCORE webkit2gtk-4.0)
+  endif()
+
+  if(WEBCORE_FOUND)
+    target_include_directories(${NTFX_PLUGIN} PRIVATE ${WEBCORE_INCLUDE_DIRS})
+    target_link_libraries(${NTFX_PLUGIN} PRIVATE ${WEBCORE_LIBRARIES})
+    # GTK is a dependency of WebKit, but sometimes needs explicit linking
+    pkg_check_modules(GTK3 REQUIRED gtk+-3.0)
+    target_include_directories(${NTFX_PLUGIN} PRIVATE ${GTK3_INCLUDE_DIRS})
+    target_link_libraries(${NTFX_PLUGIN} PRIVATE ${GTK3_LIBRARIES})
+  else()
+    message(FATAL_ERROR "WebKit2GTK not found. Please install webkit2gtk-4.1-devel or webkit2gtk-4.0-devel")
+  endif()
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+endif()
+# endif()

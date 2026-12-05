@@ -43,7 +43,6 @@
 
 #include <cstddef>
 #include <memory>
-#include <string>
 #include <vector>
 
 #ifndef NTFX_PLUGIN
@@ -51,36 +50,23 @@
   name]' to cmake configure.
 #endif
 
-struct NtPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
-                                      private juce::Timer,
-                                      private juce::Slider::Listener,
-                                      private juce::ToggleButton::Listener,
-                                      private juce::ComboBox::Listener,
-                                      private juce::ChangeListener {
-
-  NtPluginAudioProcessorEditor(NtPluginAudioProcessor&);
-  ~NtPluginAudioProcessorEditor() override;
-
-  // "Public".
-  virtual void paint(juce::Graphics&) override;
-  virtual void resized() override;
-
-  // Callbacks.
-  virtual void sliderValueChanged(juce::Slider* slider) override;
-  virtual void buttonClicked(juce::Button* button) override;
-  virtual void changeListenerCallback(juce::ChangeBroadcaster* source) override;
-  virtual void comboBoxChanged(juce::ComboBox* p_box) override;
-  virtual void timerCallback() override;
-
-  NtPluginAudioProcessor& proc;
+struct Editor : public juce::AudioProcessorEditor,
+                private juce::Timer,
+                private juce::Slider::Listener,
+                private juce::Button::Listener,
+                private juce::ComboBox::Listener,
+                private juce::ChangeListener {
+  Processor& proc;
   NtFx::MeterGroup meters;
   NtFx::KnobLookAndFeel knobLookAndFeel;
   NtFx::TitleBarLookAndFeel dropDownLookAndFeel;
-
   std::vector<std::unique_ptr<juce::Slider>> primaryKnobs;
   std::vector<std::unique_ptr<juce::Label>> primaryKnobLabels;
   std::vector<std::unique_ptr<juce::Slider>> secondaryKnobs;
   std::vector<std::unique_ptr<juce::Label>> secondaryKnobLabels;
+  std::vector<std::unique_ptr<juce::Label>> knobGroupLabels;
+  std::vector<std::vector<std::unique_ptr<juce::Slider>>> knobGroups;
+  std::vector<std::vector<std::unique_ptr<juce::Label>>> groupKnobLabels;
   std::vector<std::unique_ptr<NtFx::Toggle>> toggles;
   std::vector<std::unique_ptr<juce::ComboBox>> dropDowns;
   std::vector<std::unique_ptr<juce::Label>> dropDownLabels;
@@ -102,54 +88,84 @@ struct NtPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
 
   std::vector<juce::Rectangle<int>> borderedAreas;
   std::vector<juce::Rectangle<int>> grayAreas;
-
-  float unscaledWindowHeight = 0;
-  float unscaledWindowWidth  = 0;
-  float uiScale              = 1;
-  float titleBarScale        = 0.7;
-  float pad                  = 10;
-  bool isInitialized         = false;
-
   juce::Label pluginNameLabel;
+  juce::TextButton helpButton;
+
+  int unscaledWindowHeight { 0 };
+  int unscaledWindowWidth { 0 };
+  float uiScale { 1 };
+  float titleBarScale { 0.7f };
+  float _pad { 10 };
+  float knobGroupWidth { 0 };
+  bool isInitialized { false };
+
+  Editor(Processor&);
+  Editor(Editor&&) = delete;
+  ~Editor() override;
+  Editor& operator=(Editor&&) = delete;
+
+  // "Public".
+  void paint(juce::Graphics&) override;
+  void resized() override;
+
+  // Callbacks.
+  void sliderValueChanged(juce::Slider* slider) override;
+  void buttonClicked(juce::Button* button) override;
+  void changeListenerCallback(juce::ChangeBroadcaster* source) override;
+  void comboBoxChanged(juce::ComboBox* p_box) override;
+  void timerCallback() override;
 
   // Initializers.
   void _initPrimaryKnob(NtFx::KnobSpec& p_spec);
   void _initSecondaryKnob(NtFx::KnobSpec& p_spec);
-  void _initKnob(NtFx::KnobSpec& p_spec,
-      std::unique_ptr<juce::Slider>& p_slider,
-      std::unique_ptr<juce::Label>& p_label);
-  void _initToggle(NtFx::ToggleSpec& spec);
-  void __initToggle(NtFx::Toggle* p_toggle, NtFx::ToggleSpec& spec);
+  void _initKnobGroup(size_t iGroup, NtFx::KnobGroupSpec& p_group);
+  void _initGroupKnob(size_t iGroup, NtFx::KnobSpec& p_spec);
+  void _initKnob(
+      NtFx::KnobSpec& p_spec, std::unique_ptr<juce::Slider>& p_slider);
+  void _makeToggle(NtFx::ToggleSpec& spec);
+  void _initToggle(NtFx::Toggle* p_toggle, NtFx::ToggleSpec& spec);
   void _initToggleGroup(NtFx::ToggleSetSpec& spec);
   void _initDropDown(NtFx::DropDownSpec& p_spec, bool addToTitleBar = false);
   void _initRadioButton(NtFx::RadioButtonSetSpec& spec);
+  void _initWindowSize();
+  void _initWindowWidth(int nCols);
+  void _initWindowHeight(int nRows);
 
   // UI update.
   void _updateUi();
-  void _updateTitleBar(juce::Rectangle<int>& area);
-  void _updateMeters(juce::Rectangle<int>& area);
-  void _updateSecondaryKnobs(juce::Rectangle<int>& area);
-  void _updatePrimaryKnobs(juce::Rectangle<int>& area);
+  void _placeKnobGroups(juce::Rectangle<int>& area);
+  void _placeTitleBar(juce::Rectangle<int>& area);
+  void _placeMeters(juce::Rectangle<int>& area);
+  void _placeSecondaryKnobs(juce::Rectangle<int>& area);
+  void _placePrimaryKnobs(juce::Rectangle<int>& area);
   void _updateColours();
   void _updateUiScale();
   void _updateOversampling();
   void _updateTheme();
+
+  void _placeGruopKnobColumn(juce::Rectangle<int>& groupArea,
+      size_t n,
+      size_t i,
+      size_t nCols,
+      bool even);
   void _placeSmallTogglesArea(juce::Rectangle<int>& area);
   void _placeBottomRow(juce::Rectangle<int>& area);
-  void _placeDropdowns(juce::Rectangle<int>& area, size_t columnWidth);
-  void _placeToggles(juce::Rectangle<int>& area, size_t columnWidth);
+  void _placeDropdowns(juce::Rectangle<int>& area, int columnWidth);
+  void _placeToggles(juce::Rectangle<int>& area, int columnWidth);
   template <typename T>
   void _placeSmallToggles(juce::Rectangle<int>& area,
-      int size,
+      size_t size,
       std::vector<std::unique_ptr<juce::Label>>& labels,
       std::vector<std::unique_ptr<T>>& toggles);
-  void _initWindowSize();
 
   // Helpers.
   template <typename T, typename spec_t>
   std::unique_ptr<T> _makeSmallToggleSet(spec_t& spec);
-  void _calcSliderRowsCols(
-      int nSliders, int& nRows, int& nColumns, int maxRows, int maxColumns);
+  void _calcSliderRowsCols(size_t nSliders,
+      size_t& nRows,
+      size_t& nColumns,
+      size_t maxRows,
+      size_t maxColumns);
   void _makeGrid(juce::Rectangle<int>& area,
       float nRows,
       float nCols,
@@ -157,5 +173,7 @@ struct NtPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
       float rowHeight,
       float pad);
   std::unique_ptr<juce::Label> _makeLabel(const std::string name);
-  JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NtPluginAudioProcessorEditor)
+  void _conformUiSilderValues();
+  // void _openManualInBrowser();
+  JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Editor)
 };

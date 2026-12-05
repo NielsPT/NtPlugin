@@ -23,8 +23,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gcem.hpp"
 #include "lib/Audio.h"
+#include "lib/gcem.h"
+#include "lib/utils.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -37,20 +38,26 @@ namespace NtFx {
  */
 struct KnobSpec {
   signal_t* p_val { nullptr }; ///< Pointer to value the knob represents.
-  // TODO: allow spaces in names and replace the other way around.
-  /** Name of knob, used for IDs and label in UI. Can't contain ' '. '_' is
-   * replaced with ' ' in UI lables. */
-  std::string name { "" };
-  std::string suffix { "" }; ///< Added to the end of value label for knob.
-  signal_t minVal { 0.0 };   ///< Starting level of knob.
-  signal_t maxVal { 1.0 };   ///< End level of knob,
+  std::string name { "" };     ///< Display name of knob.
+  std::string suffix { "" };   ///< Added to the end of value label for knob.
+  signal_t minVal { 0.0 };     ///< Starting level of knob.
+  signal_t maxVal { 1.0 };     ///< End level of knob,
+  signal_t midPoint { 0.0 }; ///< Sets the middel of the knob. 0 for don't care.
   bool logScale { false };   ///< Call setLogScale at construction.
   bool isActive { true };    ///< Gray out knob and make it unresponsive.
-  signal_t midPoint { 0.0 }; ///< Sets the middel of the knob. 0 for don't care.
   signal_t _defaultVal;      ///< Default value. Set by updateDefaults().
   void setLogScale() {       ///< Sets midPoint for logarithmic scale.
     this->midPoint = gcem::sqrt(this->minVal * this->maxVal);
   }
+};
+
+/**
+ * @brief Spec for a group of knobs.
+ *
+ */
+struct KnobGroupSpec {
+  std::string name;
+  std::vector<KnobSpec> primaryKnobs;
 };
 
 /**
@@ -59,15 +66,14 @@ struct KnobSpec {
  */
 struct ToggleSpec {
   bool* p_val; ///< Pointer to value the knob represents. Used to bind to UI.
-  /** Name of knob, used for IDs and label in UI. Can't contain ' '. '_' is
-   * replaced with ' ' in UI lables. */
+  /** Name of knob, used for IDs and label in UI. */
   std::string name;
   bool _defaultVal { false };
 };
 
 static inline ToggleSpec makeTmpToggle(
-    std::string name, std::string option, std::string prefix) {
-  return { nullptr, prefix + ":" + name + ":" + option };
+    std::string paramType, std::string groupName, std::string paramName) {
+  return { nullptr, mangleName(paramType, groupName, paramName) };
 }
 
 struct ToggleSetSpec {
@@ -82,16 +88,17 @@ constexpr int nMetersMax = 8; ///< Size of meter peak level array and thus max
  *
  */
 struct MeterSpec {
-  std::string name { "" };   ///< Name of meter, used for label and id.
-  float maxVal_db { 0.0 };   ///< Top value of meter.
-  float minVal_db { -36.0 }; ///< Bottom value of meter.
-  bool invert { false };     ///< When true, the meter lights up top down.
-  bool hasScale { false };   ///< Adds a text scale to the right of the meter.
-  float decay_s { 0.25 };    ///< Decay of meter fall off in seconds.
-  float hold_s { 2 };        ///< Meter Hold time in seconds.
-  /** Adds RMS to meter. Currently works for the first two meters. RMS of input
-   * will be added to meter 0 and RMS of output will be added to meter 1.*/
-  bool addRms = false;
+  std::string name { "" }; ///< Name of meter, used for label and id.
+  float maxVal_db { 0.0 }; ///< Top value of meter.
+  float dbPrDot { 3.0 };   ///< dB per dot in meter.
+  bool invert { false };   ///< When true, the meter lights up top down.
+  bool hasScale { false }; ///< Adds a text scale to the right of the meter.
+  float decay_s { 0.25 };  ///< Decay of meter fall off in seconds.
+  float hold_s { 2 };      ///< Meter Hold time in seconds.
+  // /** Adds RMS to meter. Currently works for the first two meters. RMS of
+  // input
+  //  * will be added to meter 0 and RMS of output will be added to meter 1.*/
+  // bool addRms = false;
 };
 
 /**
@@ -102,7 +109,8 @@ struct OptionsSpec {
   int* p_val { nullptr };
   std::string name; ///< Name of drop down, used for label and id.
   std::vector<std::string> options; ///< Vector of options in the drop down.
-  int _defaultVal { 0 };            ///< Index of default option.
+  bool hideName { false };
+  int _defaultVal { 0 }; ///< Index of default option.
   int _id { 0 };
 };
 
@@ -117,25 +125,21 @@ struct TitleBarSpec {
   std::vector<DropDownSpec> dropdowns {
     {
         nullptr,
-        "UI_Scale",
+        "UI Scale",
         { "50%", "75%", "100%", "125%", "150%", "175%", "200%" },
+        false,
         2,
     },
-    { nullptr, "Theme", { "Light", "Dark" }, 1 },
+    { nullptr, "Theme", { "Light", "Dark" }, false, 1 },
     {
         nullptr,
         "Oversampling",
         { "disable",
-            // TODO: IIR oversampling
-            // "iir_2x",
-            // "iir_4x",
-            // "iir_8x",
-            "fir_2x_lq",
-            "fir_4x_lq",
-            "fir_8x_lq",
-            "fir_2x_hq",
-            "fir_4x_hq",
-            "fir_8x_hq" },
+
+            "FIR 2X HQ",
+            "FIR 4X HQ",
+            "FIR 8X HQ" },
+        false,
         0,
     },
   };
@@ -146,11 +150,10 @@ struct TitleBarSpec {
  *
  */
 struct UiSpec {
-  bool includeMeters { true };              ///< Add meters to the UI.
-  bool includeTitleBar { true };            ///< Add title bar to UI.
-  bool includeSecondaryKnobs { true };      ///< Enable row below the main grid.
   uint32_t foregroundColour { 0xFFFFFFFF }; ///< UI foreground colour in HEX.
   uint32_t backgroundColour { 0xFF000000 }; ///< UI background colour in HEX.
+  float minWindowHeight { 400 };
+  float pad { 10 };
   int maxRows { 3 };    ///< The maximum number of rows in main knob grid.
   int maxColumns { 6 }; ///< The maximum number of columns in main knob grid.
   float defaultFontSize { 16 }; ///< Font size before scaling.
@@ -159,12 +162,22 @@ struct UiSpec {
   float radioButtonHeight { 25 };     ///< Height of each separate radio button.
   float radioButtonAreaWidth { 125 }; ///< Width of the radio buttons ares.
   float knobWidth { 150 };            ///< Width of primary knobs.
-  float knobHeight { 200 };           ///< Height or row of knobs in grid in UI.
-  float secondaryKnobWidth { 75 };    ///< Width of secondary knobs in UI.
-  float secondaryKnobHeight { 115 };  ///< Height of secondary knobs in UI.
-  float titleBarHeight { 22 };        ///< Height of title bar in pixels.
-  int meterHeight_dots { 12 };        ///< Number of dots in the meteres.
-  int meterWidth { 35 };              ///< Width of each meter in pixels.
-  float meterRefreshRate_hz { 50 };   ///< Refresh rate of meters in the UI.
+  float knobHeightRatio { 1.33 };
+  float secondaryKnobWidth { 75 };   ///< Width of secondary knobs in UI.
+  float secondaryKnobHeight { 115 }; ///< Height of secondary knobs in UI.
+  float titleBarHeight { 22 };       ///< Height of title bar in pixels.
+  float meterWidth { 35 };           ///< Width of each meter in pixels.
+  float meterRefreshRate_hz { 50 };  ///< Refresh rate of meters in the UI.
+  float groupWidth { 200 };          ///< Width of each knob group, if in use.
+  float groupEvenColOffset {
+    40
+  }; ///< How many pixels the right column is moved down in relation to the left
+     ///< column in knob groups.
+  float groupKnobHeight { 130 }; ///< Hight of knobs in knob groups
+  float groupPad { 10 };         ///< Padding for knob groups.
+  int nGroupRows { 4 }; ///< Amount of knobs where groups get two columns.
+  bool includeMeters { true };         ///< Add meters to the UI.
+  bool includeTitleBar { true };       ///< Add title bar to UI.
+  bool includeSecondaryKnobs { true }; ///< Enable row below the main grid.
 };
 } // namespace NtFx

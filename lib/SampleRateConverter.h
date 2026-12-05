@@ -23,7 +23,6 @@
 #include NTFX_PLUGIN_FILE
 
 #include "lib/Audio.h"
-#include "lib/utils.h"
 #include "lib/windowFunctions.h"
 #include <algorithm>
 #include <array>
@@ -34,7 +33,7 @@ namespace Src {
   /**
    * @brief Delay line size for interpolation and antialiasing
    */
-  constexpr int nDelayLine = 192;
+  constexpr size_t nDelayLine = 192;
   /**
    * @brief Oversampling FIR multiplier for high quality mode
    */
@@ -52,12 +51,6 @@ namespace Src {
    */
   enum oversamplingMode : int {
     disable = 1,
-    // iir_2x,
-    // iir_4x,
-    // iir_8x,
-    fir_2x_lq,
-    fir_4x_lq,
-    fir_8x_lq,
     fir_2x_hq,
     fir_4x_hq,
     fir_8x_hq,
@@ -114,7 +107,7 @@ namespace Src {
     /**
      * @brief FIR filter coefficients
      */
-    std::array<signal_t, nDelayLine> b;
+    std::array<signal_t, nDelayLine> b { 0 };
   };
   /**
    * @brief Sample rate converter class
@@ -136,17 +129,23 @@ namespace Src {
     /**
      * @brief Oversampling mode
      */
-    oversamplingMode mode;
+    oversamplingMode mode { oversamplingMode::disable };
     /**
      * @brief Sampling rate
      */
-    float fs;
+    signal_t _fs { 1 };
 
     /**
      * @brief Constructor
      * @param plug Reference to the plugin
      */
-    SampleRateConverter(NTFX_PLUGIN& plug) : plug(plug) { }
+    SampleRateConverter(NTFX_PLUGIN& _plug) : plug(_plug) { }
+    SampleRateConverter()                                 = delete;
+    SampleRateConverter(SampleRateConverter&&)            = delete;
+    SampleRateConverter(SampleRateConverter&)             = delete;
+    ~SampleRateConverter()                                = default;
+    SampleRateConverter& operator=(SampleRateConverter&&) = delete;
+    SampleRateConverter& operator=(SampleRateConverter&)  = delete;
 
     /**
      * @brief Process audio samples through the sample rate converter
@@ -157,7 +156,7 @@ namespace Src {
       ensureFinite(x);
       if (this->coeffs.disable) {
         auto y = this->plug.process(x);
-        ensureFinite(y);
+        // ensureFinite(y);
         return y;
       }
       this->state.dlInterpolation[this->state.iStoreIn]              = x;
@@ -185,7 +184,7 @@ namespace Src {
           i++) {
         accum += this->coeffs.b[i] * this->state.dlAntialiasing[iReadOut + i];
       }
-      ensureFinite(accum);
+      // ensureFinite(accum);
       return accum;
     }
 
@@ -194,32 +193,6 @@ namespace Src {
      */
     inline void update() {
       switch (this->mode) {
-
-        // TODO: IIR oversampling
-        // case iir_2x:
-        //   this->coeffs.osFactor = 2;
-        //   break;
-        // case iir_4x:
-        //   this->coeffs.osFactor = 4;
-        //   break;
-        // case iir_8x:
-        //   this->coeffs.osFactor = 8;
-        //   break;
-      case fir_2x_lq:
-        this->coeffs.osFactor     = 2;
-        this->coeffs.osFirLenMult = oversamplingFirMultLq;
-        this->coeffs.disable      = false;
-        break;
-      case fir_4x_lq:
-        this->coeffs.osFactor     = 4;
-        this->coeffs.osFirLenMult = oversamplingFirMultLq;
-        this->coeffs.disable      = false;
-        break;
-      case fir_8x_lq:
-        this->coeffs.osFactor     = 8;
-        this->coeffs.osFirLenMult = oversamplingFirMultLq;
-        this->coeffs.disable      = false;
-        break;
       case fir_2x_hq:
         this->coeffs.osFactor     = 2;
         this->coeffs.osFirLenMult = oversamplingFirMultHq;
@@ -241,7 +214,7 @@ namespace Src {
         this->coeffs.osFirLenMult = 1;
         this->coeffs.disable      = true;
       }
-      this->coeffs.fsHi = this->fs * this->coeffs.osFactor;
+      this->coeffs.fsHi = this->_fs * float(this->coeffs.osFactor);
       this->coeffs.n    = this->coeffs.osFactor * this->coeffs.osFirLenMult;
       if (!this->coeffs.disable) {
         auto b = windowMethod<signal_t>(fc, this->coeffs.n, this->coeffs.fsHi);
@@ -256,8 +229,8 @@ namespace Src {
      * @brief Reset the sample rate converter and change the sample rate.
      * @param fs Sampling rate
      */
-    inline void reset(float fs) {
-      this->fs              = fs;
+    inline void reset(signal_t fs) {
+      this->_fs             = fs;
       this->state.iStoreIn  = 0;
       this->state.iStoreOut = 0;
       std::fill(this->state.dlAntialiasing.begin(),

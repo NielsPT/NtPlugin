@@ -1,5 +1,9 @@
-/*
- * Copyright (C) 2026 Niels Thøgersen, NTlyd
+/**
+ * @file Biquad.h
+ * @author Niels Thøgersen (niels.thoegersen@gmail.com)
+ * @brief Biquad filters.
+ *
+ * @copyright 2026 Niels Thøgersen, NTlyd
  *
  * This program is free software: you can redistribute it and/or modify it under
  * the terms of the GNU Affero General Public License as published by the Free
@@ -20,12 +24,81 @@
 #include "lib/Audio.h"
 #include "lib/Component.h"
 
-#include "gcem.hpp"
+#include "lib/FirstOrder.h"
+#include "lib/gcem.h"
+#include <array>
+#include <cstddef>
+#include <type_traits>
 
 namespace NtFx {
 namespace Biquad {
-  enum class Shape {
-    unknown,
+  struct ButterworthTable {
+    struct Second {
+      static const constexpr signal_t q0 = 0.7071;
+    };
+    struct Third {
+      static const constexpr signal_t q0 = 1.0000;
+    };
+    struct Fourth {
+      static const constexpr signal_t q0 = 0.5412;
+      static const constexpr signal_t q1 = 1.3065;
+    };
+    struct Fifth {
+      static const constexpr signal_t q0 = 0.6180;
+      static const constexpr signal_t q1 = 1.6182;
+    };
+    struct Sixth {
+      static const constexpr signal_t q0 = 0.5176;
+      static const constexpr signal_t q1 = 0.7071;
+      static const constexpr signal_t q2 = 1.9319;
+    };
+    struct Seventh {
+      static const constexpr signal_t q0 = 0.5550;
+      static const constexpr signal_t q1 = 0.8019;
+      static const constexpr signal_t q2 = 2.2471;
+    };
+    struct Eighth {
+      static const constexpr signal_t q0 = 0.5098;
+      static const constexpr signal_t q1 = 0.6013;
+      static const constexpr signal_t q2 = 0.9000;
+      static const constexpr signal_t q3 = 2.5628;
+    };
+  };
+
+  struct LinkwitzTable {
+    struct Second {
+      static const constexpr signal_t q0 = 0.5;
+    };
+    struct Third {
+      static const constexpr signal_t q0 = 0.5;
+    };
+    struct Fourth {
+      static const constexpr signal_t q0 = 0.7071;
+      static const constexpr signal_t q1 = 0.7071;
+    };
+    struct Fifth {
+      static const constexpr signal_t q0 = 0.7071;
+      static const constexpr signal_t q1 = 0.7071;
+    };
+    struct Sixth {
+      static const constexpr signal_t q0 = 0.5;
+      static const constexpr signal_t q1 = 1.0;
+      static const constexpr signal_t q2 = 1.0;
+    };
+    struct Seventh {
+      static const constexpr signal_t q0 = 0.5;
+      static const constexpr signal_t q1 = 1.0;
+      static const constexpr signal_t q2 = 1.0;
+    };
+    struct Eighth {
+      static const constexpr signal_t q0 = 0.54;
+      static const constexpr signal_t q1 = 1.35;
+      static const constexpr signal_t q2 = 0.54;
+      static const constexpr signal_t q3 = 1.35;
+    };
+  };
+
+  enum class Shape : int {
     bell,
     hiShelf,
     loShelf,
@@ -33,6 +106,7 @@ namespace Biquad {
     hpf,
     lpf,
     apf,
+    bpf,
     none
   };
 
@@ -44,46 +118,42 @@ namespace Biquad {
   };
 
   struct Coeffs6 {
-    signal_t b[3] { 1, 0, 0 };
-    signal_t a[3] { 1, 0, 0 };
+    std::array<signal_t, 3> b { 1, 0, 0 };
+    std::array<signal_t, 3> a { 1, 0, 0 };
   };
 
   struct Coeffs5 {
-    signal_t b[3] { 1, 0, 0 };
-    signal_t a[2] { 0, 0 };
+    std::array<signal_t, 3> b { 1, 0, 0 };
+    std::array<signal_t, 2> a { 0, 0 };
   };
 
+  struct Coeffs4 {
+    std::array<signal_t, 2> b { 0, 0 };
+    std::array<signal_t, 2> a { 0, 0 };
+  };
+
+  template <int nStages = 1>
+  struct CascadeCoeffs {
+    std::array<Coeffs4, nStages> c;
+    signal_t b0 { 1 };
+  };
+
+  template <class audio_t>
   struct State {
-    signal_t x[2] { 0, 0 };
-    signal_t y[2] { 0, 0 };
+    std::array<audio_t, 2> x { 0, 0 };
+    std::array<audio_t, 2> y { 0, 0 };
   };
 
-  struct StereoState {
-    State l;
-    State r;
+  template <size_t nStages = 1, class audio_t = Audio>
+  struct CascadeState {
+    std::array<audio_t, 2> _xn { 0, 0 };
+    std::array<audio_t, 2 * nStages> _yn { 0, 0 };
   };
 
-  struct Biquad6 {
-    Coeffs6& coeffs;
-    State state;
-    Biquad6(Coeffs6& coeffs) : coeffs(coeffs) { }
-    inline signal_t process(signal_t x) {
-      signal_t y = (this->coeffs.b[0] * x + this->coeffs.b[1] * this->state.x[0]
-                       + this->coeffs.b[2] * this->state.x[1]
-                       - this->coeffs.a[1] * this->state.y[0]
-                       - this->coeffs.a[2] * this->state.y[1])
-          / this->coeffs.a[0];
-      this->state.y[1] = this->state.y[0];
-      this->state.y[0] = y;
-      this->state.x[1] = this->state.x[0];
-      this->state.x[0] = x;
-      return y;
-    }
-  };
-
-  inline static signal_t processBiquad5(
-      signal_t x, Coeffs5& coeffs, State& state) noexcept {
-    signal_t y = coeffs.b[0] * x + coeffs.b[1] * state.x[0]
+  template <class audio_t>
+  inline static audio_t processBiquad5(
+      audio_t x, Coeffs5& coeffs, State<audio_t>& state) noexcept {
+    audio_t y = coeffs.b[0] * x + coeffs.b[1] * state.x[0]
         + coeffs.b[2] * state.x[1] - coeffs.a[0] * state.y[0]
         - coeffs.a[1] * state.y[1];
     state.y[1] = state.y[0];
@@ -93,105 +163,141 @@ namespace Biquad {
     return y;
   }
 
+  template <class audio_t>
+  inline static audio_t processBiquad6(
+      audio_t x, const Coeffs6& coeffs, State<audio_t>& state) {
+    audio_t y =
+        (coeffs.b[0] * x + coeffs.b[1] * state.x[0] + coeffs.b[2] * state.x[1]
+            - coeffs.a[1] * state.y[0] - coeffs.a[2] * state.y[1])
+        / coeffs.a[0];
+    state.y[1] = state.y[0];
+    state.y[0] = y;
+    state.x[1] = state.x[0];
+    state.x[0] = x;
+    return y;
+  }
+
   static inline Coeffs6 calcCoeffsBell(
       signal_t fs, signal_t fc_hz, signal_t q, signal_t a) {
-    auto w0    = 2.0 * GCEM_PI * fc_hz / fs;
+    double w0  = 2.0 * NTFX_PI * fc_hz / fs;
     auto cosW0 = gcem::cos(w0);
     auto alpha = gcem::sin(w0) / (2.0 * q);
     Coeffs6 c;
-    c.b[0] = 1.0 + alpha * a;
-    c.b[1] = -2.0 * cosW0;
-    c.b[2] = 1.0 - alpha * a;
-    c.a[0] = 1.0 + alpha / a;
-    c.a[1] = -2.0 * cosW0;
-    c.a[2] = 1.0 - alpha / a;
+    c.b[0] = signal_t(1.0 + alpha * a);
+    c.b[1] = signal_t(-2.0 * cosW0);
+    c.b[2] = signal_t(1.0 - alpha * a);
+    c.a[0] = signal_t(1.0 + alpha / a);
+    c.a[1] = signal_t(-2.0 * cosW0);
+    c.a[2] = signal_t(1.0 - alpha / a);
     return c;
   }
 
   static inline Coeffs6 calcCoeffsLoShelf(
       signal_t fs, signal_t fc_hz, signal_t q, signal_t a) {
-    auto w0    = 2.0 * GCEM_PI * fc_hz / fs;
+    double w0  = 2.0 * NTFX_PI * fc_hz / fs;
     auto cosW0 = gcem::cos(w0);
-    auto alpha = gcem::sin(w0) / (2.0 * q);
+    auto alpha = gcem::sin(w0) / (signal_t(2.0) * q);
     Coeffs6 c;
-    c.b[0] = a * ((a + 1.0) - (a - 1.0) * cosW0 + 2.0 * gcem::sqrt(a) * alpha);
-    c.b[1] = 2.0 * a * ((a - 1.0) - (a + 1.0) * cosW0);
-    c.b[2] = a * ((a + 1.0) - (a - 1.0) * cosW0 - 2.0 * gcem::sqrt(a) * alpha);
-    c.a[0] = (a + 1.0) + (a - 1.0) * cosW0 + 2.0 * gcem::sqrt(a) * alpha;
-    c.a[1] = -2.0 * ((a - 1.0) + (a + 1.0) * cosW0);
-    c.a[2] = (a + 1.0) + (a - 1.0) * cosW0 - 2.0 * gcem::sqrt(a) * alpha;
+    c.b[0] = signal_t(
+        a * ((a + 1.0) - (a - 1.0) * cosW0 + 2.0 * gcem::sqrt(a) * alpha));
+    c.b[1] = signal_t(2.0 * a * ((a - 1.0) - (a + 1.0) * cosW0));
+    c.b[2] = signal_t(
+        a * ((a + 1.0) - (a - 1.0) * cosW0 - 2.0 * gcem::sqrt(a) * alpha));
+    c.a[0] =
+        signal_t((a + 1.0) + (a - 1.0) * cosW0 + 2.0 * gcem::sqrt(a) * alpha);
+    c.a[1] = signal_t(-2.0 * ((a - 1.0) + (a + 1.0) * cosW0));
+    c.a[2] =
+        signal_t((a + 1.0) + (a - 1.0) * cosW0 - 2.0 * gcem::sqrt(a) * alpha);
     return c;
   }
 
   static inline Coeffs6 calcCoeffsHiShelf(
       signal_t fs, signal_t fc_hz, signal_t q, signal_t a) {
-    auto w0    = 2.0 * GCEM_PI * fc_hz / fs;
+    double w0  = 2.0 * NTFX_PI * fc_hz / fs;
     auto cosW0 = gcem::cos(w0);
     auto alpha = gcem::sin(w0) / (2.0 * q);
     Coeffs6 c;
-    c.b[0] = a * ((a + 1.0) + (a - 1.0) * cosW0 + 2.0 * gcem::sqrt(a) * alpha);
-    c.b[1] = -2.0 * a * ((a - 1.0) + (a + 1.0) * cosW0);
-    c.b[2] = a * ((a + 1.0) + (a - 1.0) * cosW0 - 2.0 * gcem::sqrt(a) * alpha);
-    c.a[0] = (a + 1.0) - (a - 1.0) * cosW0 + 2.0 * gcem::sqrt(a) * alpha;
-    c.a[1] = 2.0 * ((a - 1.0) - (a + 1.0) * cosW0);
-    c.a[2] = (a + 1.0) - (a - 1.0) * cosW0 - 2.0 * gcem::sqrt(a) * alpha;
+    c.b[0] = signal_t(
+        a * ((a + 1.0) + (a - 1.0) * cosW0 + 2.0 * gcem::sqrt(a) * alpha));
+    c.b[1] = signal_t(-2.0 * a * ((a - 1.0) + (a + 1.0) * cosW0));
+    c.b[2] = signal_t(
+        a * ((a + 1.0) + (a - 1.0) * cosW0 - 2.0 * gcem::sqrt(a) * alpha));
+    c.a[0] =
+        signal_t((a + 1.0) - (a - 1.0) * cosW0 + 2.0 * gcem::sqrt(a) * alpha);
+    c.a[1] = signal_t(2.0 * ((a - 1.0) - (a + 1.0) * cosW0));
+    c.a[2] =
+        signal_t((a + 1.0) - (a - 1.0) * cosW0 - 2.0 * gcem::sqrt(a) * alpha);
     return c;
   }
 
   static inline Coeffs6 calcCoeffsHpf(signal_t fs, signal_t fc_hz, signal_t q) {
-    auto w0    = 2.0 * GCEM_PI * fc_hz / fs;
+    double w0  = 2.0 * NTFX_PI * fc_hz / fs;
     auto cosW0 = gcem::cos(w0);
     auto alpha = gcem::sin(w0) / (2.0 * q);
     Coeffs6 c;
-    c.b[0] = (1.0 + cosW0) / 2;
-    c.b[1] = -(1.0 + cosW0);
-    c.b[2] = (1.0 + cosW0) / 2;
-    c.a[0] = 1.0 + alpha;
-    c.a[1] = -2.0 * cosW0;
-    c.a[2] = 1.0 - alpha;
+    c.b[0] = signal_t((1.0 + cosW0) / 2);
+    c.b[1] = signal_t(-(1.0 + cosW0));
+    c.b[2] = signal_t((1.0 + cosW0) / 2);
+    c.a[0] = signal_t(1.0 + alpha);
+    c.a[1] = signal_t(-2.0 * cosW0);
+    c.a[2] = signal_t(1.0 - alpha);
     return c;
   }
 
   static inline Coeffs6 calcCoeffsLpf(signal_t fs, signal_t fc_hz, signal_t q) {
-    auto w0    = 2.0 * GCEM_PI * fc_hz / fs;
+    double w0  = 2.0 * NTFX_PI * fc_hz / fs;
     auto cosW0 = gcem::cos(w0);
     auto alpha = gcem::sin(w0) / (2.0 * q);
     Coeffs6 c;
-    c.b[0] = (1.0 - cosW0) / 2;
-    c.b[1] = 1.0 - cosW0;
-    c.b[2] = (1.0 - cosW0) / 2;
-    c.a[0] = 1.0 + alpha;
-    c.a[1] = -2.0 * cosW0;
-    c.a[2] = 1.0 - alpha;
+    c.b[0] = signal_t((1.0 - cosW0) / 2);
+    c.b[1] = signal_t(1.0 - cosW0);
+    c.b[2] = signal_t((1.0 - cosW0) / 2);
+    c.a[0] = signal_t(1.0 + alpha);
+    c.a[1] = signal_t(-2.0 * cosW0);
+    c.a[2] = signal_t(1.0 - alpha);
     return c;
   }
 
   static inline Coeffs6 calcCoeffsApf(signal_t fs, signal_t fc_hz, signal_t q) {
-    auto w0    = 2.0 * GCEM_PI * fc_hz / fs;
+    double w0  = 2.0 * NTFX_PI * fc_hz / fs;
     auto cosW0 = gcem::cos(w0);
     auto alpha = gcem::sin(w0) / (2.0 * q);
     Coeffs6 c;
-    c.b[0] = 1.0 - alpha;
-    c.b[1] = -2.0 * cosW0;
-    c.b[2] = 1.0 + alpha;
-    c.a[0] = 1.0 + alpha;
-    c.a[1] = -2.0 * cosW0;
-    c.a[2] = 1.0 - alpha;
+    c.b[0] = signal_t(1.0 - alpha);
+    c.b[1] = signal_t(-2.0 * cosW0);
+    c.b[2] = signal_t(1.0 + alpha);
+    c.a[0] = signal_t(1.0 + alpha);
+    c.a[1] = signal_t(-2.0 * cosW0);
+    c.a[2] = signal_t(1.0 - alpha);
+    return c;
+  }
+
+  static inline Coeffs6 calcCoeffsBpf(signal_t fs, signal_t fc_hz, signal_t q) {
+    double w0  = 2.0 * NTFX_PI * fc_hz / fs;
+    auto cosW0 = gcem::cos(w0);
+    auto alpha = gcem::sin(w0) / (2.0 * q);
+    Coeffs6 c;
+    c.b[0] = signal_t(alpha);
+    c.b[1] = signal_t(0);
+    c.b[2] = signal_t(-alpha);
+    c.a[0] = signal_t(1.0 + alpha);
+    c.a[1] = signal_t(-2.0 * cosW0);
+    c.a[2] = signal_t(1.0 - alpha);
     return c;
   }
 
   static inline Coeffs6 calcCoeffsNotch(
       signal_t fs, signal_t fc_hz, signal_t q) {
-    auto w0    = 2.0 * GCEM_PI * fc_hz / fs;
+    double w0  = 2.0 * NTFX_PI * fc_hz / fs;
     auto cosW0 = gcem::cos(w0);
     auto alpha = gcem::sin(w0) / (2.0 * q);
     Coeffs6 c;
-    c.b[0] = 1.0;
-    c.b[1] = -2.0 * cosW0;
-    c.b[2] = 1.0;
-    c.a[0] = 1.0 + alpha;
-    c.a[1] = -2.0 * cosW0;
-    c.a[2] = 1.0 - alpha;
+    c.b[0] = signal_t(1.0);
+    c.b[1] = signal_t(-2.0 * cosW0);
+    c.b[2] = signal_t(1.0);
+    c.a[0] = signal_t(1.0 + alpha);
+    c.a[1] = signal_t(-2.0 * cosW0);
+    c.a[2] = signal_t(1.0 - alpha);
     return c;
   }
 
@@ -217,13 +323,15 @@ namespace Biquad {
     case Shape::apf:
       c = calcCoeffsApf(fs, fc_hz, q);
       break;
+    case Shape::bpf:
+      c = calcCoeffsBpf(fs, fc_hz, q);
+      break;
     case Shape::notch:
       c = calcCoeffsNotch(fs, fc_hz, q);
       break;
     case Shape::none:
-    case Shape::unknown:
     default:
-      c = { 1.0, 0.0, 0.0, 1.0, 0.0, 0.0 };
+      c = { { 1.0, 0.0, 0.0 }, { 1.0, 0.0, 0.0 } };
       break;
     }
     return c;
@@ -245,237 +353,189 @@ namespace Biquad {
     return normalizeCoeffs(coeffs6);
   }
 
-  static inline Coeffs5 calcCoeffs5(Settings& settings, signal_t fs) {
+  static inline Coeffs5 calcCoeffs5(const Settings& settings, signal_t fs) {
     return calcCoeffs5(settings.shape,
         fs,
         settings.fc_hz,
         settings.q,
-        gcem::pow(10, (settings.gain_db / 40)));
+        signal_t(gcem::pow(10.0, (settings.gain_db / 40.0))));
   }
 
-  static inline Coeffs6 calcCoeffs6(Settings& settings, signal_t fs) {
+  static inline Coeffs6 calcCoeffs6(const Settings& settings, signal_t fs) {
     return calcCoeffs6(settings.shape,
         fs,
         settings.fc_hz,
         settings.q,
-        gcem::pow(10, (settings.gain_db / 40)));
+        signal_t(gcem::pow(10.0, (settings.gain_db / 40.0))));
   }
 
-  struct EqBandMono : public ComponentBase<Audio> {
+  template <int nStages = 1>
+  static inline CascadeCoeffs<nStages> calcCascadeCoeffs(
+      const std::array<Settings, nStages>& ra_settings, signal_t fs) {
+    CascadeCoeffs<nStages> coeffs;
+    for (size_t i = 0; i < nStages; i++) {
+      auto coeffs5     = calcCoeffs5(ra_settings[i], fs);
+      coeffs.c[i].b[0] = coeffs5.b[1] / coeffs5.b[0];
+      coeffs.c[i].b[1] = coeffs5.b[2] / coeffs5.b[0];
+      coeffs.c[i].a[0] = -coeffs5.a[0];
+      coeffs.c[i].a[1] = -coeffs5.a[1];
+      coeffs.b0 *= coeffs5.b[0];
+    }
+    return coeffs;
+  }
+
+  template <int nStages = 1, class audio_t = Audio>
+  static inline audio_t processCascade(audio_t x,
+      CascadeState<nStages>& r_state,
+      CascadeCoeffs<nStages>& r_coeffs) {
+    audio_t acc = x + r_coeffs.c[0].b[0] * r_state._xn[0]
+        + r_coeffs.c[0].b[1] * r_state._xn[1]
+        + r_coeffs.c[0].a[0] * r_state._yn[0]
+        + r_coeffs.c[0].a[1] * r_state._yn[1];
+
+    r_state._xn[1] = r_state._xn[0];
+    r_state._xn[0] = x;
+    audio_t xNext  = acc;
+
+    for (size_t i = 1; i < nStages; i++) {
+      acc = xNext + r_coeffs.c[i].b[0] * r_state._yn[(i - 1) * 2]
+          + r_coeffs.c[i].b[1] * r_state._yn[(i - 1) * 2 + 1]
+          + r_coeffs.c[i].a[0] * r_state._yn[i * 2]
+          + r_coeffs.c[i].a[1] * r_state._yn[i * 2 + 1];
+
+      r_state._yn[(i - 1) * 2 + 1] = r_state._yn[(i - 1) * 2];
+      r_state._yn[(i - 1) * 2]     = xNext;
+      xNext                        = acc;
+    }
+
+    r_state._yn[(nStages - 1) * 2 + 1] = r_state._yn[(nStages - 1) * 2];
+    r_state._yn[(nStages - 1) * 2]     = acc;
+    return acc * r_coeffs.b0;
+  }
+
+  template <class audio_t>
+  struct Filter final : public ComponentBase<audio_t> {
     Settings settings;
     Coeffs5 coeffs;
-    State state;
+    State<audio_t> state;
 
-    virtual Audio process(Audio x) noexcept override {
-      return processBiquad5(x.l, this->coeffs, this->state);
+    audio_t process(audio_t x) noexcept override {
+      return processBiquad5<audio_t>(x.l, this->coeffs, this->state);
     }
-    virtual void update() noexcept override {
-      this->coeffs = calcCoeffs5(this->settings, this->fs);
+    void update() noexcept override {
+      this->coeffs = calcCoeffs5(this->settings, this->_fs);
     }
-    virtual void reset(float fs) noexcept override {
-      this->fs    = fs;
+    void reset(signal_t fs) noexcept override {
+      this->_fs   = fs;
       this->state = { { 0, 0 }, { 0, 0 } };
       this->update();
     }
   };
 
-  struct EqBand6Stereo : public ComponentBase<Audio> {
-    Biquad6 l;
-    Biquad6 r;
-    Settings settings;
-    Coeffs6 coeffs;
-    EqBand6Stereo() : l(coeffs), r(coeffs) { }
-    virtual Audio process(Audio x) noexcept override {
-      return { this->l.process(x.l), this->r.process(x.r) };
+  template <int nStages, class audio_t = Audio>
+  struct Cascade final : public ComponentBase<audio_t> {
+    std::array<Settings, nStages> settings;
+    CascadeCoeffs<nStages> coeffs;
+    CascadeState<nStages, audio_t> state;
+    audio_t process(audio_t x) noexcept override {
+      return processCascade<nStages, audio_t>(x, state, coeffs);
     }
-    virtual void update() noexcept override {
-      this->coeffs = calcCoeffs6(settings, this->fs);
+    void update() noexcept override {
+      this->coeffs = calcCascadeCoeffs<nStages>(this->settings, this->_fs);
     }
-    virtual void reset(float fs) noexcept override {
-      this->fs = fs;
+  };
+
+  template <int order, Shape shape, class qTable, class audio_t>
+  struct FilterBase : public ComponentBase<audio_t> {
+    constexpr static const int nStages = order / 2;
+    Cascade<nStages, audio_t> cascade;
+    FirstOrder::Filter<(
+        shape == Shape::lpf ? FirstOrder::Shape::lpf : FirstOrder::Shape::hpf)>
+        firstOrder;
+    signal_t fc_hz { 20 };
+    FilterBase() {
+      if constexpr (std::is_same_v<qTable, LinkwitzTable>) {
+        static_assert(order % 2 == 0, "LR filters only exist in even orders.");
+      }
+      static_assert(order >= 2, "Min order is 2.");
+      static_assert(order <= 8, "Max order is 8.");
+      static_assert(shape == Shape::lpf || shape == Shape::hpf,
+          "Shape must be HPF or LPF.");
+      for (size_t i = 0; i < nStages; i++) {
+        this->cascade.settings[i].shape = shape;
+      }
+      if (order == 2) {
+        this->cascade.settings[0].q = qTable::Second::q0;
+      } else if (order == 3) {
+        this->cascade.settings[0].q = qTable::Third::q0;
+      } else if (order == 4) {
+        this->cascade.settings[0].q = qTable::Fourth::q0;
+        this->cascade.settings[1].q = qTable::Fourth::q1;
+      } else if (order == 5) {
+        this->cascade.settings[0].q = qTable::Fifth::q0;
+        this->cascade.settings[1].q = qTable::Fifth::q1;
+      } else if (order == 6) {
+        this->cascade.settings[0].q = qTable::Sixth::q0;
+        this->cascade.settings[1].q = qTable::Sixth::q1;
+        this->cascade.settings[2].q = qTable::Sixth::q2;
+      } else if (order == 7) {
+        this->cascade.settings[0].q = qTable::Seventh::q0;
+        this->cascade.settings[1].q = qTable::Seventh::q1;
+        this->cascade.settings[2].q = qTable::Seventh::q2;
+      } else if (order == 8) {
+        this->cascade.settings[0].q = qTable::Eighth::q0;
+        this->cascade.settings[1].q = qTable::Eighth::q1;
+        this->cascade.settings[2].q = qTable::Eighth::q2;
+        this->cascade.settings[3].q = qTable::Eighth::q3;
+      }
+    }
+    audio_t process(audio_t x) noexcept override {
+      if constexpr (order % 2) {
+        return this->firstOrder.process(this->cascade.process(x));
+      }
+      return this->cascade.process(x);
+    }
+    void update() noexcept override {
+      for (size_t i = 0; i < nStages; i++) {
+        this->cascade.settings[i].fc_hz = fc_hz;
+      }
+      this->cascade.update();
+      if constexpr (order % 2) {
+        this->firstOrder.fc_hz = this->fc_hz;
+        this->firstOrder.update();
+      }
+    }
+    void reset(signal_t fs) noexcept override {
+      this->cascade.reset(fs);
+      if constexpr (order % 2) { this->firstOrder.reset(fs); }
       this->update();
     }
   };
 
-  struct EqBand6Mono : public ComponentBase<Audio> {
-    Biquad6 l;
-    Settings settings;
-    Coeffs6 coeffs;
-    EqBand6Mono() : l(coeffs) { }
-    virtual Audio process(Audio x) noexcept override {
-      return this->l.process(x.l);
-    }
-    virtual void update() noexcept override {
-      this->coeffs = calcCoeffs6(settings, this->fs);
-    }
-    virtual void reset(float fs) noexcept override {
-      this->fs = fs;
-      this->update();
-    }
-  };
+  using ButterLpfSecond   = FilterBase<2, Shape::lpf, ButterworthTable, Audio>;
+  using ButterLpfThird    = FilterBase<3, Shape::lpf, ButterworthTable, Audio>;
+  using ButterLpfFourth   = FilterBase<4, Shape::lpf, ButterworthTable, Audio>;
+  using ButterLpfFifth    = FilterBase<5, Shape::lpf, ButterworthTable, Audio>;
+  using ButterLpfSixth    = FilterBase<6, Shape::lpf, ButterworthTable, Audio>;
+  using ButterLpfSeventh  = FilterBase<7, Shape::lpf, ButterworthTable, Audio>;
+  using ButterLpfEighth   = FilterBase<8, Shape::lpf, ButterworthTable, Audio>;
+  using ButterHpfSecond   = FilterBase<2, Shape::hpf, ButterworthTable, Audio>;
+  using ButterHpfThird    = FilterBase<3, Shape::hpf, ButterworthTable, Audio>;
+  using ButterHpfFourth   = FilterBase<4, Shape::hpf, ButterworthTable, Audio>;
+  using ButterHpfFifth    = FilterBase<5, Shape::hpf, ButterworthTable, Audio>;
+  using ButterHpfSixth    = FilterBase<6, Shape::hpf, ButterworthTable, Audio>;
+  using ButterHpfSeventh  = FilterBase<7, Shape::hpf, ButterworthTable, Audio>;
+  using ButterHpfEighth   = FilterBase<8, Shape::hpf, ButterworthTable, Audio>;
+  using LinkwitzLpfSecond = FilterBase<2, Shape::lpf, LinkwitzTable, Audio>;
+  using LinkwitzLpfFourth = FilterBase<4, Shape::lpf, LinkwitzTable, Audio>;
+  using LinkwitzLpfSixth  = FilterBase<6, Shape::lpf, LinkwitzTable, Audio>;
+  using LinkwitzLpfEighth = FilterBase<8, Shape::lpf, LinkwitzTable, Audio>;
+  using LinkwitzHpfSecond = FilterBase<2, Shape::hpf, LinkwitzTable, Audio>;
+  using LinkwitzHpfFourth = FilterBase<4, Shape::hpf, LinkwitzTable, Audio>;
+  using LinkwitzHpfSixth  = FilterBase<6, Shape::hpf, LinkwitzTable, Audio>;
+  using LinkwitzHpfEighth = FilterBase<8, Shape::hpf, LinkwitzTable, Audio>;
 
-  struct EqBandStereo : public ComponentBase<Audio> {
-    Settings settings;
-    Coeffs5 coeffs;
-    State stateL;
-    State stateR;
-
-    virtual Audio process(Audio x) noexcept override {
-      return { processBiquad5(x.l, this->coeffs, this->stateL),
-        processBiquad5(x.r, this->coeffs, this->stateR) };
-    }
-    virtual void update() noexcept override {
-      this->coeffs = calcCoeffs5(this->settings, this->fs);
-    }
-    virtual void reset(float fs) noexcept override {
-      this->fs     = fs;
-      this->stateL = { { 0, 0 }, { 0, 0 } };
-      this->stateR = { { 0, 0 }, { 0, 0 } };
-      this->update();
-    }
-  };
-
-  using EqBand6 = EqBand6Stereo;
-  using EqBand  = EqBandStereo;
-} // namespace Biquad
-} // namespace NtFx
-
-// #pragma once
-
-// // Indexes for coeffs
-// constexpr int b0     = 0;
-// constexpr int b1     = 1;
-// constexpr int b2     = 2;
-// constexpr int a1     = 3;
-// constexpr int a2     = 4;
-// constexpr int minus1 = 0;
-// constexpr int minus2 = 1;
-
-// template <typename T, bool t_32bitState = false> struct BiquadParameterSet {
-//    /**
-//     * @brief Coeffs are stored in the order { b0 a1 b1 a2 b2, padding * 3}
-//     *
-//     */
-//    T m_coeffs[8] { 1, 0, 0, 0, 0, 0, 0, 0 };
-// };
-
-// /**
-//  * @brief Cascade of t_numStages biquad filters. Optimized to recycle feed
-//  back state
-//  * of previous stage as feed forward state for the next stage in the cascade.
-//  This
-//  * should decrease the amount of writes by half in the filter. To be
-//  confirmed.
-//  *
-//  * @tparam T Data type of audio. Double or float.
-//  * @tparam t_numStages Number of stages.
-//  */
-// template <typename T, int t_numStages = 1> struct BiquadCascade {
-//    BiquadParameterSet<T> m_params[t_numStages];
-
-//    /**
-//     * @brief Feed forward state for frist filter in chain.
-//     *
-//     */
-//    T m_xn[2];
-
-//    /**
-//     * @brief Feed back state for each stage doubles as feed forward state for
-//     the
-//     * next stage.
-//     *
-//     */
-//    T m_yn[2 * t_numStages];
-
-//    /**
-//     * @brief Processes one sample with BiquadCascade.
-//     *
-//     * @param x Input sample.
-//     * @return T y Out put sample.
-//     */
-//     T processSample(T x) {
-//       // First stage uses the stored feed forward state m_xn.
-//       T acc = m_params[0].m_coeffs[b0] * x;
-
-//       acc += m_params[0].m_coeffs[b1] * m_xn[minus1];
-//       acc += m_params[0].m_coeffs[b2] * m_xn[minus2];
-//       acc += m_params[0].m_coeffs[a1] * m_yn[minus1];
-//       acc += m_params[0].m_coeffs[a2] * m_yn[minus2];
-
-//       // Store feed forward state for first stage.
-//       m_xn[minus2] = m_xn[minus1];
-//       m_xn[minus1] = x;
-
-//       T xRemainingStages = acc;
-
-//       // Process the remaining stages using feedback state from the previous
-//       stage
-//       // for feed forward state.
-//       for (size_t i = 1; i < t_numStages; i++) {
-//          acc = m_params[i].m_coeffs[b0] * xRemainingStages;
-
-//          acc += m_params[i].m_coeffs[b1] * m_yn[(i - 1) * 2 + minus1];
-//          acc += m_params[i].m_coeffs[b2] * m_yn[(i - 1) * 2 + minus2];
-//          acc += m_params[i].m_coeffs[a1] * m_yn[i * 2 + minus1];
-//          acc += m_params[i].m_coeffs[a2] * m_yn[i * 2 + minus2];
-
-//          // Update feed back state for previous stage.
-//          m_yn[(i - 1) * 2 + minus2] = m_yn[(i - 1) * 2 + minus1];
-//          m_yn[(i - 1) * 2 + minus1] = xRemainingStages;
-
-//          xRemainingStages = acc;
-//       }
-
-//       // update feed back state for last stage.
-//       m_yn[(t_numStages - 1) * 2 + minus2] = m_yn[(t_numStages - 1) * 2 +
-//       minus1]; m_yn[(t_numStages - 1) * 2 + minus1] = acc; return acc;
-//    }
-
-//    /**
-//     * @brief Initialize cascade by resetting all states.
-//     *
-//     * @return error
-//     */
-//    Error init() {
-//       for (size_t i = 0; i < t_numStages * 2; i++) {
-//          m_yn[i] = 0;
-//       }
-//       m_xn[0] = 0;
-//       m_xn[1] = 0;
-
-//       return Error::noError;
-//    }
-
-//    /**
-//     * @brief Set the Coeffs of biquad filter, with normalization and scaling.
-//     * This is the method to use in the general case and for any static
-//     filter.
-//     *
-//     * @param[in] p_coeffs Pointer to unnormalized, floating point
-//     coefficients.
-//     * @param coeffSet Number of stage in cascade to change coeffs for.
-//     * @return error
-//     */
-//    template <typename T_coeffs>
-//    Error setCoeffs(const BiquadCoeffs<T_coeffs>* const p_coeffs, int coeffSet
-//    = 0) {
-//       if (coeffSet < 0 || coeffSet >= t_numStages) {
-//          return Error::outOfRangeError;
-//       }
-
-//       // Copy the coeffs so that we don't mutate the original.
-//       BiquadCoeffs<T_coeffs> coeffs = *p_coeffs;
-
-//       // Normalize coeffs with respect to a0.
-//       normalizeCoeffs(&coeffs);
-
-//       m_params[coeffSet].m_coeffs[b0] = coeffs.m_b[0];
-//       m_params[coeffSet].m_coeffs[b1] = coeffs.m_b[1];
-//       m_params[coeffSet].m_coeffs[b2] = coeffs.m_b[2];
-//       m_params[coeffSet].m_coeffs[a1] = -coeffs.m_a[1];
-//       m_params[coeffSet].m_coeffs[a2] = -coeffs.m_a[2];
-
-//       return Error::noError;
-//    }
-// };
-// }
+  // using EqBand6 = Filter6<Stereo<signal_t>>;
+  using EqBand = Filter<Stereo<signal_t>>;
+}
+}

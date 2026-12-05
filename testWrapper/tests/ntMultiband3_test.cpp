@@ -1,29 +1,33 @@
 #include "lib/ComponentTest.h"
 #include "plugins/ntMultiband3.h"
+#include <memory>
 
-NTFX_TEST_BEGIN
-
-NTFX_TEST() {
-  auto bypass         = ntMultiband3();
+int main() {
+  auto set = NtFx::ComponentTestSet(std::string(testFileBaseName(__FILE__)));
+  auto bypassStorage  = std::make_unique<ntMultiband3>();
+  auto& bypass        = *bypassStorage;
   bypass.bypassEnable = true;
-  NTFX_ADD_TEST(bypass, "impulse");
-  auto defaults = ntMultiband3();
-  NTFX_ADD_TEST(defaults, "impulse");
-  auto soloLow              = ntMultiband3();
-  soloLow.solos[Bands::hi]  = false;
-  soloLow.solos[Bands::mid] = false;
-  soloLow.solos[Bands::lo]  = true;
-  NTFX_ADD_TEST(soloLow, "impulse");
-  auto soloMid              = ntMultiband3();
-  soloMid.solos[Bands::hi]  = false;
-  soloMid.solos[Bands::mid] = true;
-  soloMid.solos[Bands::lo]  = false;
-  NTFX_ADD_TEST(soloMid, "impulse");
-  auto soloHi              = ntMultiband3();
-  soloHi.solos[Bands::hi]  = true;
-  soloHi.solos[Bands::mid] = false;
-  soloHi.solos[Bands::lo]  = false;
-  NTFX_ADD_TEST(soloHi, "impulse");
-  // TODO: Add more tests. (Of dynamics as well)
-  return NTFX_RUN_TESTS();
+  NTFX_ADD_TEST(set, bypass, "impulse");
+  auto defaultsStorage = std::make_unique<ntMultiband3>();
+  auto& defaults       = *defaultsStorage;
+  NTFX_ADD_TEST(set, defaults, "impulse");
+  auto soloLowStorage                     = std::make_unique<ntMultiband3>();
+  auto& soloLow                           = *soloLowStorage;
+  soloLow.solos[ntMultiband3::Bands::hi]  = false;
+  soloLow.solos[ntMultiband3::Bands::mid] = false;
+  soloLow.solos[ntMultiband3::Bands::lo]  = true;
+  NTFX_ADD_TEST(set, soloLow, "impulse");
+  auto soloMidStorage                     = std::make_unique<ntMultiband3>();
+  auto& soloMid                           = *soloMidStorage;
+  soloMid.solos[ntMultiband3::Bands::hi]  = false;
+  soloMid.solos[ntMultiband3::Bands::mid] = true;
+  soloMid.solos[ntMultiband3::Bands::lo]  = false;
+  NTFX_ADD_TEST(set, soloMid, "impulse");
+  auto soloHiStorage                     = std::make_unique<ntMultiband3>();
+  auto& soloHi                           = *soloHiStorage;
+  soloHi.solos[ntMultiband3::Bands::hi]  = true;
+  soloHi.solos[ntMultiband3::Bands::mid] = false;
+  soloHi.solos[ntMultiband3::Bands::lo]  = false;
+  NTFX_ADD_TEST(set, soloHi, "impulse");
+  return set.runAllTests();
 }

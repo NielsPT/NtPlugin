@@ -22,10 +22,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gcem.hpp"
 #include "lib/Audio.h"
 #include "lib/Component.h"
-#include "lib/utils.h"
+#include "lib/gcem.h"
 #include <array>
 #include <cstddef>
 
@@ -41,12 +40,10 @@ namespace NtFx {
  *
  * @tparam signal_t The type of the audio signal (e.g., float, double).
  */
-struct PeakSensor : public ComponentBase<signal_t> {
-  signal_t tPeak_ms {
-    1
-  }; ///< Time constant for peak detection in milliseconds.
-  signal_t _alpha { 0 }; ///< Smoothing factor for the peak detection.
-  signal_t _state { 0 }; ///< Internal state of the peak sensor.
+struct PeakSensorMono : public ComponentBase<signal_t> {
+  signal_t tRel_ms { 0 }; ///< Time constant for peak detection in milliseconds.
+  signal_t _alpha { 0 };  ///< Smoothing factor for the peak detection.
+  signal_t _state { 0 };  ///< Internal state of the peak sensor.
 
   /**
    * @brief Processes the input signal to detect and track the peak amplitude.
@@ -57,7 +54,7 @@ struct PeakSensor : public ComponentBase<signal_t> {
    * @param x The input signal sample.
    * @return The detected peak amplitude.
    */
-  virtual signal_t process(signal_t x) noexcept override {
+  signal_t process(signal_t x) noexcept override {
     return this->_peakSensor(this->_alpha, this->_state, x);
   }
 
@@ -67,12 +64,12 @@ struct PeakSensor : public ComponentBase<signal_t> {
    * This method recalculates the smoothing factor (alpha) based on the current
    * time constant (tPeak_ms) and sample rate (fs).
    */
-  virtual void update() noexcept override {
-    this->_alpha = gcem::exp(-2200.0 / (this->tPeak_ms * this->fs));
+  void update() noexcept override {
+    this->_alpha = gcem::exp(signal_t(-2200.0) / (this->tRel_ms * this->_fs));
   }
 
-  virtual void reset(float fs) noexcept override {
-    this->fs     = fs;
+  void reset(signal_t fs) noexcept override {
+    this->_fs    = fs;
     this->_alpha = 0;
     this->_state = 0;
     this->update();
@@ -95,7 +92,7 @@ struct PeakSensor : public ComponentBase<signal_t> {
     auto xAbs            = gcem::abs(x);
     signal_t sensRelease = alpha * p_state + (1 - alpha) * xAbs;
     signal_t ySens       = gcem::max(xAbs, sensRelease);
-    ensureFinite(ySens);
+    // ensureFinite(ySens);
     p_state = ySens;
     return ySens;
   }
@@ -111,17 +108,13 @@ struct PeakSensor : public ComponentBase<signal_t> {
  *
  * @tparam signal_t The type of the audio signal (e.g., float, double).
  */
-struct PeakSensorStereo : public AudioComponent<signal_t, PeakSensor> {
-  /**
-   * @brief Sets the time constant for peak detection in milliseconds.
-   *
-   * This method updates the time constant for both the left and right channels.
-   *
-   * @param t_ms The time constant in milliseconds.
-   */
-  void setT_ms(signal_t t_ms) {
-    this->l.tPeak_ms = t_ms;
-    this->r.tPeak_ms = t_ms;
+struct PeakSensorStereo : public StereoComponent<signal_t, PeakSensorMono> {
+  signal_t tRel_ms { 0 };
+  void update() noexcept override {
+    this->l.tRel_ms = this->tRel_ms;
+    this->r.tRel_ms = this->tRel_ms;
+    this->l.update();
+    this->r.update();
   }
 };
 
@@ -136,7 +129,7 @@ constexpr int defaultPeakSensorDelayLineLength = 192 * 10 * 8;
  * @tparam delayLineLength Maximum delay time.
  */
 template <int delayLineLength = defaultPeakSensorDelayLineLength>
-struct PeakHoldSensor : public PeakSensor {
+struct PeakHoldSensorMono : public PeakSensorMono {
   std::array<signal_t, delayLineLength> _dl;
   signal_t tHold_ms { 0 };
   signal_t _xMax { 0 };
@@ -150,7 +143,7 @@ struct PeakHoldSensor : public PeakSensor {
    * @param x Input.
    * @return signal_t Sensor output.
    */
-  virtual signal_t process(signal_t x) noexcept override {
+  signal_t process(signal_t x) noexcept override {
     auto _x = this->_peakSensor(this->_alpha, this->_state, x);
 
     this->_dl[this->_idx++] = _x;
@@ -163,7 +156,7 @@ struct PeakHoldSensor : public PeakSensor {
     } else {
       auto readIdx = this->_idx - _nHold - 1;
       if (readIdx < 0) { readIdx += delayLineLength; }
-      this->_xMax = this->_dl[readIdx];
+      this->_xMax = this->_dl[size_t(readIdx)];
     }
     return this->_xMax;
   }
@@ -172,37 +165,30 @@ struct PeakHoldSensor : public PeakSensor {
    * @brief Calculates coefficients.
    *
    */
-  virtual void update() noexcept override {
-    this->_nHold = this->tHold_ms * this->fs / 1000;
+  void update() noexcept override {
+    this->_nHold = int(this->tHold_ms * this->_fs / signal_t(1000.0));
     this->_nHold =
         (this->_nHold >= delayLineLength ? delayLineLength - 1 : this->_nHold);
-    this->PeakSensor::update();
+    this->PeakSensorMono::update();
   }
 };
 
 template <int delayLineLength = defaultPeakSensorDelayLineLength>
 struct PeakHoldSensorStereo
-    : public AudioComponent<signal_t, PeakHoldSensor<delayLineLength>> {
-  /**
-   * @brief Sets the time constant for peak detection in milliseconds.
-   *
-   * This method updates the time constant for both the left and right channels.
-   *
-   * @param t_ms The time constant in milliseconds.
-   */
-  void setT_ms(signal_t t_ms) {
-    this->l.tPeak_ms = t_ms;
-    this->r.tPeak_ms = t_ms;
-  }
-
-  /**
-   * @brief Set the hold time in miliseconds.
-   *
-   * @param tHold_ms Hold time.
-   */
-  void setTHold_ms(signal_t tHold_ms) {
-    this->l.tHold_ms = tHold_ms;
-    this->r.tHold_ms = tHold_ms;
+    : public StereoComponent<signal_t, PeakHoldSensorMono<delayLineLength>> {
+  signal_t tRel_ms { 0 };
+  signal_t tHold_ms { 0 };
+  void update() noexcept override {
+    this->l.tRel_ms  = this->tRel_ms;
+    this->r.tRel_ms  = this->tRel_ms;
+    this->l.tHold_ms = this->tHold_ms;
+    this->r.tHold_ms = this->tHold_ms;
+    this->l.update();
+    this->r.update();
   }
 };
+
+template <int delayLineLength = defaultPeakSensorDelayLineLength>
+using PeakHoldSensor = PeakHoldSensorStereo<defaultPeakSensorDelayLineLength>;
+using PeakSensor     = PeakSensorStereo;
 }

@@ -19,39 +19,31 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gcem.hpp"
 #include "lib/Audio.h"
 #include "lib/Biquad.h"
 #include "lib/Comp.h"
+#include "lib/Delay.h"
 #include "lib/DynamicFilter.h"
 #include "lib/GateSc.h"
 #include "lib/Plugin.h"
-#include <array>
 
-enum ScMode { internal, external, ignore };
-
-constexpr int dlLookaheadLen = 192 * 8 * 10;
-
-struct ntGate : public NtFx::NtPlugin {
+struct ntGate final : public NtFx::Plugin {
+  enum ScMode { internal, external, ignore };
   NtFx::Gate::Sc sc;
   NtFx::Gate::Sc scHf;
-  NtFx::Comp::ScSettings ignoreScSettings;
-  NtFx::Comp::PeakSideChainLinear ignoreSc;
-  NtFx::DynamicFilter::Shelf flt;
+  NtFx::Comp::PeakSideChainLin ignoreSc;
+  NtFx::DynamicFilter::ShelfFixedPoles<> flt;
   NtFx::Biquad::EqBand hpf;
   NtFx::Biquad::EqBand lpf;
-  std::array<Audio, dlLookaheadLen> dlLookahead;
-  signal_t tLookahead_ms { 0.2 };
+  NtFx::Delay::Long<10.0> dl;
   int scMode { 0 };
-  int nLookahead { 4 };
-  int iLookahead { 0 };
   bool bypassEnable { false };
   bool scListenEnable { false };
   bool hfAccelEnable { false };
   bool lookaheadEnable { true };
   bool latencyCompEnable { true };
 
-  ntGate() : ignoreSc(ignoreScSettings) {
+  ntGate() {
     this->primaryKnobs = {
       {
           .p_val  = &this->sc.settings.thresh_db,
@@ -92,12 +84,25 @@ struct ntGate : public NtFx::NtPlugin {
           .midPoint = 100,
       },
     };
-    this->hpf.settings.fc_hz = 20;
-    this->lpf.settings.fc_hz = 20e3;
-    this->secondaryKnobs     = {
+    this->secondaryKnobs = {
+      {
+          .p_val  = &this->dl.t_ms,
+          .name   = "Lookahead",
+          .suffix = " ms",
+          .minVal = 0,
+          .maxVal = 10,
+      },
+      {
+          .p_val    = &this->ignoreSc.settings.thresh_db,
+          .name     = "Ignore Sens",
+          .suffix   = " dB",
+          .minVal   = -80,
+          .maxVal   = 0,
+          .isActive = false,
+      },
       {
           .p_val    = &this->hpf.settings.fc_hz,
-          .name     = "SC_HPF",
+          .name     = "SC HPF",
           .suffix   = " Hz",
           .minVal   = 20,
           .maxVal   = 20e3,
@@ -105,7 +110,7 @@ struct ntGate : public NtFx::NtPlugin {
       },
       {
           .p_val    = &this->lpf.settings.fc_hz,
-          .name     = "SC_LPF",
+          .name     = "SC LPF",
           .suffix   = " Hz",
           .minVal   = 20,
           .maxVal   = 20e3,
@@ -122,69 +127,61 @@ struct ntGate : public NtFx::NtPlugin {
       },
       {
           .p_val    = &this->scHf.settings.tHold_ms,
-          .name     = "HF_Hold",
+          .name     = "HF Hold",
           .suffix   = " ms",
           .minVal   = 0.1,
           .maxVal   = 1000,
-          .isActive = false,
           .midPoint = 100,
+          .isActive = false,
       },
       {
           .p_val    = &this->scHf.settings.tRel_ms,
-          .name     = "HF_Release",
+          .name     = "HF Release",
           .suffix   = " ms",
           .minVal   = 0.1,
           .maxVal   = 1000,
-          .isActive = false,
           .midPoint = 100,
-      },
-      {
-          .p_val    = &this->ignoreScSettings.thresh_db,
-          .name     = "Ignore_Sens",
-          .suffix   = " dB",
-          .minVal   = -80,
-          .maxVal   = 0,
           .isActive = false,
-      },
-      {
-          .p_val  = &this->tLookahead_ms,
-          .name   = "Lookahead",
-          .suffix = " ms",
-          .minVal = 0,
-          .maxVal = 10,
       },
     };
     this->toggles = {
-      { .p_val = &this->scListenEnable, .name = "SC_Listen" },
-      { .p_val = &this->hfAccelEnable, .name = "Dual_Band" },
-      { .p_val = &this->lookaheadEnable, .name = "Lookahead_on" },
-      { .p_val = &this->latencyCompEnable, .name = "Latency_comp" },
+      { .p_val = &this->scListenEnable, .name = "SC Listen" },
+      { .p_val = &this->hfAccelEnable, .name = "Dual Band" },
       { .p_val = &this->bypassEnable, .name = "Bypass" },
     };
     this->radioButtons = {
       {
           .p_val   = (int*)&this->scMode,
-          .name    = "Side_Chain",
+          .name    = "Side Chain",
           .options = { "Internal", "External", "Ignore" },
       },
     };
     this->meters = {
-      { .name = "IN", .addRms = true },
-      { .name = "OUT", .hasScale = true, .addRms = true },
-      { .name = "GR", .invert = true },
-      { .name = "HF GR", .invert = true, .hasScale = true },
+      { .name = "IN" /*, .addRms = true */ },
+      { .name = "OUT", .hasScale = true /*, .addRms = true */ },
+      { .name = "GR", .dbPrDot = 1, .invert = true },
+      { .name = "HF GR", .dbPrDot = 1, .invert = true, .hasScale = true },
     };
-    this->sc.settings.tAtt_ms = 0.1;
+    this->sc.settings.tAtt_ms            = 1;
+    this->ignoreSc.settings.knee_db      = 3;
+    this->ignoreSc.settings.ratio        = 20;
+    this->ignoreSc.settings.tAtt_ms      = 0.1;
+    this->ignoreSc.settings.tRel_ms      = 20;
+    this->ignoreSc.settings.tPeakHold_ms = 10;
+    this->ignoreSc.settings.thresh_db    = -20;
+    this->hpf.settings.fc_hz             = 200;
+    this->lpf.settings.fc_hz             = 2000;
+    this->dl.t_ms                        = 1;
+    this->sc.settings.range_db           = -24;
     this->updateDefaults();
   }
 
   Audio process(Audio x) noexcept override {
-    this->dlLookahead[this->iLookahead++] = x;
-    if (this->iLookahead >= dlLookaheadLen) { this->iLookahead = 0; }
-    this->template updatePeakLevel<0>(x);
+    auto xDl = dl.process(x);
+    this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
-      this->template updatePeakLevel<1>(x);
-      this->template updatePeakLevel<2>(1);
+      this->updatePeakLevel(1, x);
+      this->updatePeakLevel(2, 1);
       return x;
     }
     auto xSc = x;
@@ -193,22 +190,17 @@ struct ntGate : public NtFx::NtPlugin {
     } else if (this->scMode == ScMode::ignore) {
       xSc = this->ignoreSc.process(this->xSc) * x;
     }
-    NtFx::ensureFinite(xSc);
+    // NtFx::ensureFinite(xSc);
     auto yHpf = this->hpf.process(xSc);
     auto yLpf = this->lpf.process(yHpf);
     if (this->scListenEnable) {
-      this->template updatePeakLevel<1>(yLpf);
+      this->updatePeakLevel(1, yLpf);
       return yLpf;
     }
     auto gr   = this->sc.process(yLpf);
     auto grHf = gr;
     auto xGr  = x;
-    if (this->lookaheadEnable && this->nLookahead) {
-      // TODO: delayline class.
-      auto i = this->iLookahead - this->nLookahead;
-      if (i < 0) { i += dlLookaheadLen; }
-      xGr = this->dlLookahead[i];
-    }
+    if (this->lookaheadEnable) { xGr = xDl; }
     auto y = xGr * gr;
     if (this->hfAccelEnable) {
       grHf         = this->scHf.process(yLpf);
@@ -216,36 +208,31 @@ struct ntGate : public NtFx::NtPlugin {
       flt.gain_lin = A.absMax();
       y            = this->flt.process(xGr) * gr;
     }
-    this->template updatePeakLevel<1>(y);
-    this->template updatePeakLevel<2, true>(gr);
-    this->template updatePeakLevel<3, true>(grHf);
+    this->updatePeakLevel(1, y);
+    this->updatePeakLevel(2, gr);
+    this->updatePeakLevel(3, grHf);
     return y;
   }
 
   void update() noexcept override {
     if (this->hfAccelEnable) {
       this->activateParameter("Xover");
-      this->activateParameter("HF_Hold");
-      this->activateParameter("HF_Release");
+      this->activateParameter("HF Hold");
+      this->activateParameter("HF Release");
     } else {
       this->deactivateParameter("Xover");
-      this->deactivateParameter("HF_Hold");
-      this->deactivateParameter("HF_Release");
+      this->deactivateParameter("HF Hold");
+      this->deactivateParameter("HF Release");
     }
     if (this->scMode == ScMode::ignore) {
-      this->activateParameter("Ignore_Sens");
+      this->activateParameter("Ignore Sens");
     } else {
-      this->deactivateParameter("Ignore_Sens");
+      this->deactivateParameter("Ignore Sens");
     }
-    if (this->lookaheadEnable) {
-      this->activateParameter("Lookahead");
-    } else {
-      this->deactivateParameter("Lookahead");
-    }
-    // this->lookaheadEnable = (this->tLookahead_ms > 0);
-    this->nLookahead = int(this->tLookahead_ms * 0.001 * this->fs);
-    if (this->latencyCompEnable && this->nLookahead) {
-      this->latency = this->nLookahead;
+    this->lookaheadEnable = (this->dl.t_ms > 0);
+    this->dl.update();
+    if (this->latencyCompEnable) {
+      this->latency = this->dl._n;
     } else {
       this->latency = 0;
     }
@@ -268,8 +255,9 @@ struct ntGate : public NtFx::NtPlugin {
     this->scHf.update();
   }
 
-  void reset(float fs) noexcept override {
-    this->fs = fs;
+  void reset(signal_t fs) noexcept override {
+    this->_fs = fs;
+    this->dl.reset(fs);
     this->sc.reset(fs);
     this->scHf.reset(fs);
     this->hpf.settings.shape = NtFx::Biquad::Shape::hpf;
@@ -277,11 +265,7 @@ struct ntGate : public NtFx::NtPlugin {
     this->lpf.settings.shape = NtFx::Biquad::Shape::lpf;
     this->lpf.reset(fs);
     this->flt.reset(fs);
-    this->ignoreScSettings.knee_db      = 3;
-    this->ignoreScSettings.ratio        = 20;
-    this->ignoreScSettings.tAtt_ms      = 0.1;
-    this->ignoreScSettings.tRel_ms      = 20;
-    this->ignoreScSettings.tPeakHold_ms = 10;
+
     this->ignoreSc.reset(fs);
     this->update();
   }

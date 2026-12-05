@@ -17,15 +17,8 @@
 
 #pragma once
 
-#include "juce_core/system/juce_PlatformDefs.h"
-#include <juce_audio_basics/juce_audio_basics.h>
-#include <juce_audio_devices/juce_audio_devices.h>
-#include <juce_audio_formats/juce_audio_formats.h>
-#include <juce_audio_plugin_client/juce_audio_plugin_client.h>
-#include <juce_audio_processors/juce_audio_processors.h>
-#include <juce_audio_processors_headless/juce_audio_processors_headless.h>
-#include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_core/juce_core.h>
+#include <juce_core/system/juce_PlatformDefs.h>
 #include <juce_data_structures/juce_data_structures.h>
 #include <juce_events/juce_events.h>
 #include <juce_graphics/juce_graphics.h>
@@ -37,8 +30,8 @@
 namespace NtFx {
 class Toggle : public juce::TextButton {
 public:
-  Toggle(const juce::String& buttonName = { }, int _id = 0)
-      : juce::TextButton(buttonName), _id(_id) { }
+  Toggle(const juce::String& buttonName = { }, int id = 0)
+      : juce::TextButton(buttonName), _id(id) { }
   int _id { 0 };
   float fontSize { 10 };
   uint32_t colour { 0xFFFFFFFF };
@@ -47,7 +40,6 @@ public:
       const bool isMouseOver,
       const bool isMouseDown) override {
     auto h            = this->getHeight();
-    auto w            = this->getWidth();
     float outPadScale = 0.95;
     float dRing       = h * outPadScale;
     auto x            = (h - dRing) / 2;

@@ -20,12 +20,13 @@
 
 #pragma once
 
-#include "gcem.hpp"
 #include "lib/Audio.h"
 #include "lib/Component.h"
 #include "lib/PeakSensor.h"
 #include "lib/RmsSensor.h"
+#include "lib/gcem.h"
 #include "lib/utils.h"
+#include <type_traits>
 
 namespace NtFx {
 namespace Comp {
@@ -39,52 +40,55 @@ namespace Comp {
    * @tparam signal_t The signal type (e.g., float, double)
    */
   struct ScSettings {
-    signal_t thresh_db = signal_t(0);    ///< Threshold in dB
-    signal_t ratio     = signal_t(2);    ///< Compression ratio
-    signal_t knee_db   = signal_t(12);   ///< Knee width in dB
-    signal_t tAtt_ms   = signal_t(0.1);  ///< Attack time in milliseconds
-    signal_t tRel_ms   = signal_t(100);  ///< Release time in milliseconds
-    signal_t tRms_ms   = signal_t(80);   ///< RMS time constant in milliseconds
-    signal_t tPeak_ms  = signal_t(20);   ///< Peak time constant in milliseconds
-    signal_t tPeakHold_ms = signal_t(0); ///< Peak sensor hold time.
-    bool linkEnable       = false;
+    signal_t thresh_db { 0 };    ///< Threshold in dB
+    signal_t ratio { 2 };        ///< Compression ratio
+    signal_t knee_db { 12 };     ///< Knee width in dB
+    signal_t tAtt_ms { 0.1 };    ///< Attack time in milliseconds
+    signal_t tRel_ms { 100 };    ///< Release time in milliseconds
+    signal_t tRms_ms { 10 };     ///< RMS time constant in milliseconds
+    signal_t tPeak_ms { 20 };    ///< Peak time constant in milliseconds
+    signal_t tPeakHold_ms { 0 }; ///< Peak sensor hold time.
+    bool linkEnable = false;
   };
 
-  /**
-   * @brief Peak-based side chain processor using dB domain
-   *
-   * This component processes audio signals using peak detection and computes
-   * gain reduction in the dB domain. It includes attack and release time
-   * constants for dynamic control.
-   *
-   * @tparam signal_t The signal type (e.g., float, double)
-   */
-  struct PeakSideChainDb : public ComponentBase<Audio> {
-    PeakHoldSensorStereo<> peakSensor; ///< Peak sensor for stereo signals
-    signal_t alphaAtt = signal_t(0);   ///< Attack coefficient
-    signal_t alphaRel = signal_t(0);   ///< Release coefficient
-
-    ScSettings& settings;              ///< Reference to side chain settings
-    Audio stateFilter = signal_t(0.0); ///< State filter for gain computation
-
-    /**
-     * @brief Constructor
-     * @param settings Reference to side chain settings
-     */
-    PeakSideChainDb(ScSettings& settings) : settings(settings) { }
+  template <typename t_sensorType, bool t_linDomain>
+  struct SideChain : public ComponentBase<Audio> {
+    t_sensorType sensor;                 ///< Peak sensor for stereo signals
+    ScSettings settings;                 ///< Side chain settings
+    signal_t thresh_lin   = signal_t(1); ///< Threshold in linear domain
+    signal_t ratio_lin    = signal_t(1); ///< Compression ratio in linear domain
+    signal_t knee_lin     = signal_t(1); ///< Knee width in linear domain
+    signal_t alphaAtt     = signal_t(0); ///< Attack coefficient
+    signal_t alphaRel     = signal_t(0); ///< Release coefficient
+    Audio stateFilter     = Audio(0.0);  ///< State filter for gain computation
+    SideChain()           = default;
+    SideChain(SideChain&) = default;
+    SideChain(SideChain&&)                 = default;
+    virtual ~SideChain()                   = default;
+    SideChain& operator=(SideChain const&) = default;
+    SideChain& operator=(SideChain&&)      = default;
 
     /**
      * @brief Process stereo audio signal
      * @param x Input stereo signal
      * @return Gain reduction in linear domain.
      */
-    virtual Audio process(Audio x) noexcept override {
-      auto ySens = this->peakSensor.process(x);
-      ensureFinite(this->stateFilter);
-      auto y = Audio({
+    Audio process(Audio x) noexcept override {
+      auto ySens = this->sensor.process(x);
+      // ensureFinite(this->stateFilter);
+      Audio y;
+      if constexpr (t_linDomain) {
+        y = {
+          this->_gainComputer_lin(ySens.l, this->stateFilter.l),
+          this->_gainComputer_lin(ySens.r, this->stateFilter.r),
+        };
+      } else {
+        y = {
           this->_gainComputer_db(ySens.l, this->stateFilter.l),
           this->_gainComputer_db(ySens.r, this->stateFilter.r),
-      });
+        };
+      }
+
       if (this->settings.linkEnable) {
         auto _y = y.absMin();
         return { _y, _y };
@@ -95,22 +99,36 @@ namespace Comp {
     /**
      * @brief Update component coefficients.
      */
-    virtual void update() noexcept override {
-      this->alphaAtt = gcem::exp(-2200.0 / (this->settings.tAtt_ms * this->fs));
-      this->alphaRel = gcem::exp(-2200.0 / (this->settings.tRel_ms * this->fs));
+    void update() noexcept override {
+      this->alphaAtt =
+          gcem::exp(signal_t(-2200.0) / (this->settings.tAtt_ms * this->_fs));
+      this->alphaRel =
+          gcem::exp(signal_t(-2200.0) / (this->settings.tRel_ms * this->_fs));
       if (this->alphaRel < this->alphaAtt) { this->alphaRel = this->alphaAtt; }
-      this->peakSensor.setT_ms(this->settings.tPeak_ms);
-      this->peakSensor.setTHold_ms(this->settings.tPeakHold_ms);
-      this->peakSensor.update();
+      this->thresh_lin            = invDb(this->settings.thresh_db);
+      this->knee_lin              = invDb(this->settings.knee_db);
+      const signal_t oneOverSqrt2 = signal_t(1.0 / gcem::sqrt(2.0));
+      const signal_t tmp          = oneOverSqrt2
+          - (this->settings.ratio - signal_t(3.0)) / signal_t(18.0);
+      this->ratio_lin = (signal_t(1.0) - signal_t(1.0) / this->settings.ratio)
+          * (oneOverSqrt2 - tmp * tmp * tmp * tmp * tmp);
+      if constexpr (std::is_same_v<t_sensorType, ShortRmsSensor<>>) {
+        this->sensor.t_ms = this->settings.tRms_ms;
+        this->sensor.update();
+      } else {
+        this->sensor.tRel_ms  = this->settings.tPeak_ms;
+        this->sensor.tHold_ms = this->settings.tPeakHold_ms;
+      }
+      this->sensor.update();
     }
 
     /**
      * @brief Reset component with new sample rate
      * @param fs Sample rate in Hz
      */
-    virtual void reset(float fs) noexcept override {
-      this->peakSensor.reset(fs);
-      this->fs = fs;
+    void reset(signal_t fs) noexcept override {
+      this->sensor.reset(fs);
+      this->_fs = fs;
       this->update();
     }
 
@@ -122,7 +140,7 @@ namespace Comp {
      */
     inline signal_t _gainComputer_db(signal_t x, signal_t& state) noexcept {
       signal_t x_db = db(x);
-      signal_t y_db;
+      signal_t y_db { 0 };
       if ((x_db - this->settings.thresh_db) > (this->settings.knee_db / 2)) {
         y_db = this->settings.thresh_db
             + (x_db - this->settings.thresh_db) / this->settings.ratio;
@@ -144,56 +162,6 @@ namespace Comp {
       state = yFilter;
       return invDb(-yFilter);
     }
-  };
-
-  /**
-   * @brief Peak-based side chain processor using linear domain
-   *
-   * This component processes audio signals using peak detection and computes
-   * gain reduction in the linear domain. It extends PeakSideChainDb with
-   * linear domain calculations.
-   *
-   * @tparam signal_t The signal type (e.g., float, double)
-   */
-  struct PeakSideChainLinear : public PeakSideChainDb {
-    signal_t thresh_lin = signal_t(1); ///< Threshold in linear domain
-    signal_t ratio_lin  = signal_t(1); ///< Compression ratio in linear domain
-    signal_t knee_lin   = signal_t(1); ///< Knee width in linear domain
-
-    /**
-     * @brief Constructor
-     * @param settings Reference to side chain settings
-     */
-    PeakSideChainLinear(ScSettings& settings) : PeakSideChainDb(settings) { }
-
-    /**
-     * @brief Process stereo audio signal
-     * @param x Input stereo signal
-     * @return Result of side chain. Multiply your input by this to apply side
-     * chain.
-     */
-    virtual Audio process(Audio x) noexcept override {
-      auto ySens = this->peakSensor.process(x);
-      ensureFinite(this->stateFilter);
-      return {
-        this->_gainComputer_lin(ySens.l, this->stateFilter.l),
-        this->_gainComputer_lin(ySens.r, this->stateFilter.r),
-      };
-    }
-
-    /**
-     * @brief Update component coefficients
-     */
-    virtual void update() noexcept override {
-      this->PeakSideChainDb::update();
-      this->thresh_lin            = invDb(this->settings.thresh_db);
-      this->knee_lin              = invDb(this->settings.knee_db);
-      const signal_t oneOverSqrt2 = 1.0 / gcem::sqrt(2.0);
-      const signal_t tmp          = oneOverSqrt2
-          - (this->settings.ratio - signal_t(3.0)) / signal_t(18.0);
-      this->ratio_lin = (signal_t(1.0) - signal_t(1.0) / this->settings.ratio)
-          * (oneOverSqrt2 - tmp * tmp * tmp * tmp * tmp);
-    }
 
     /**
      * @brief Compute gain reduction in linear domain
@@ -202,7 +170,7 @@ namespace Comp {
      * @return Gain reduction factor
      */
     inline signal_t _gainComputer_lin(signal_t x, signal_t& state) noexcept {
-      signal_t target;
+      signal_t target { 0 };
       if (x < this->thresh_lin / this->knee_lin) {
         target = signal_t(0);
       } else if (x < this->thresh_lin) {
@@ -220,102 +188,19 @@ namespace Comp {
   };
 
   /**
-   * @brief RMS-based side chain processor using dB domain
+   * @brief Peak-based side chain processor using dB domain
    *
-   * This component processes audio signals using RMS detection and computes
-   * gain reduction in the dB domain. It extends PeakSideChainDb with RMS
-   * detection capabilities.
-   *
-   * @tparam signal_t The signal type (e.g., float, double)
-   */
-  struct RmsSideChainDb : public PeakSideChainDb {
-    LongRmsSensor<> rmsSensor; ///< RMS sensor for stereo signals
-
-    RmsSideChainDb(ScSettings& settings) : PeakSideChainDb(settings) { }
-
-    /**
-     * @brief Process stereo audio signal
-     * @param x Input stereo signal
-     * @return Processed stereo signal with gain reduction applied
-     */
-    virtual Audio process(Audio x) noexcept override {
-      auto ySens = rmsSensor.process(x);
-
-      ensureFinite(this->stateFilter);
-      return {
-        this->_gainComputer_db(ySens.l, this->stateFilter.l),
-        this->_gainComputer_db(ySens.r, this->stateFilter.r),
-      };
-    }
-
-    /**
-     * @brief Update component parameters
-     */
-    virtual void update() noexcept override {
-      this->rmsSensor.setT_ms(this->settings.tRms_ms);
-      this->rmsSensor.update();
-      this->PeakSideChainDb::update();
-    }
-
-    /**
-     * @brief Reset component with new sample rate
-     * @param fs Sample rate in Hz
-     */
-    virtual void reset(float fs) noexcept override {
-      this->rmsSensor.reset(fs);
-      this->PeakSideChainDb::reset(fs);
-    }
-  };
-
-  /**
-   * @brief RMS-based side chain processor using linear domain
-   *
-   * This component processes audio signals using RMS detection and computes
-   * gain reduction in the linear domain. It extends PeakSideChainLinear with
-   * RMS detection capabilities.
+   * This component processes audio signals using peak detection and computes
+   * gain reduction in the dB domain. It includes attack and release time
+   * constants for dynamic control.
    *
    * @tparam signal_t The signal type (e.g., float, double)
    */
-  struct RmsSideChainLinear : public PeakSideChainLinear {
-    LongRmsSensor<> rmsSensor; ///< RMS sensor for stereo signals
-
-    /**
-     * @brief Constructor
-     * @param settings Reference to side chain settings
-     */
-    RmsSideChainLinear(ScSettings& settings) : PeakSideChainLinear(settings) { }
-
-    /**
-     * @brief Process stereo audio signal
-     * @param x Input stereo signal
-     * @return Processed stereo signal with gain reduction applied
-     */
-    virtual Audio process(Audio x) noexcept override {
-      auto ySens = rmsSensor.process(x);
-      ensureFinite(this->stateFilter);
-      return {
-        this->_gainComputer_lin(ySens.l, this->stateFilter.l),
-        this->_gainComputer_lin(ySens.r, this->stateFilter.r),
-      };
-    }
-
-    /**
-     * @brief Update component parameters
-     */
-    virtual void update() noexcept override {
-      this->rmsSensor.setT_ms(this->settings.tRms_ms);
-      this->rmsSensor.update();
-      this->PeakSideChainLinear::update();
-    }
-
-    /**
-     * @brief Reset component with new sample rate
-     * @param fs Sample rate in Hz
-     */
-    virtual void reset(float fs) noexcept override {
-      this->rmsSensor.reset(fs);
-      this->PeakSideChainLinear::reset(fs);
-    }
-  };
+  using PeakSideChainDb =
+      SideChain<PeakHoldSensor<size_t(20 * 192 * 8)>, false>;
+  using PeakSideChainLin =
+      SideChain<PeakHoldSensor<size_t(20 * 192 * 8)>, true>;
+  using RmsSideChainDb  = SideChain<ShortRmsSensor<>, false>;
+  using RmsSideChainLin = SideChain<ShortRmsSensor<>, true>;
+} // namespace Comp
 } // namespace NtFx
-}

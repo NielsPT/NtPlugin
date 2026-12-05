@@ -1,3 +1,5 @@
+#pragma once
+
 /*
  * Copyright (C) 2026 Niels Thøgersen, NTlyd
  *
@@ -18,8 +20,6 @@
  * purposes. Just don't resell it or a build of it, modified or otherwise.
  **/
 
-#pragma once
-
 #include "lib/Audio.h"
 #include "lib/Plugin.h"
 
@@ -27,7 +27,7 @@
 // the whole thing in headers and swap the signal data type. I perfer using
 // structs so I don't need to consider private/public.
 
-struct gainExample : public NtFx::NtPlugin {
+struct gainExample final : public NtFx::Plugin {
   // Make some variables.
   signal_t gain_db { 0 };
   signal_t gain_lin { 1 };
@@ -48,12 +48,8 @@ struct gainExample : public NtFx::NtPlugin {
     this->uiSpec.backgroundColour = 0xFFFFFFFF;
     this->uiSpec.foregroundColour = 0xFF000000;
 
-    // We don't need that big a window for just one knob.
-
-    // Let's make the meter smaller.
-    this->uiSpec.meterHeight_dots = 8;
-
     // Add two meters.
+    this->meters.clear();
     this->meters.push_back({ .name = "IN" });
     this->meters.push_back({ .name = "OUT", .hasScale = true });
 
@@ -66,13 +62,13 @@ struct gainExample : public NtFx::NtPlugin {
   Audio process(Audio x) noexcept override {
 
     // Update the input meter.
-    this->template updatePeakLevel<0>(x);
+    this->updatePeakLevel(0, x);
 
     // Calculate gain
     Audio y = x * this->gain_lin;
 
     // Update output meter.
-    this->template updatePeakLevel<1>(y);
+    this->updatePeakLevel(1, y);
     return y;
   }
 
@@ -84,8 +80,8 @@ struct gainExample : public NtFx::NtPlugin {
   }
 
   // Override the reset method.
-  void reset(float fs) noexcept override {
-    this->fs = fs;
+  void reset(signal_t fs) noexcept override {
+    this->_fs = fs;
     this->update();
   }
 };

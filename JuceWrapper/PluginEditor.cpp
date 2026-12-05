@@ -24,6 +24,7 @@
 #include "Meter.h"
 #include "RadioButtons.h"
 #include "Toggle.h"
+#include "juce_core/juce_core.h"
 #include "lib/UiSpec.h"
 
 #include "juce_audio_processors/juce_audio_processors.h"
@@ -31,27 +32,134 @@
 #include "juce_events/juce_events.h"
 #include "juce_graphics/juce_graphics.h"
 #include "juce_gui_basics/juce_gui_basics.h"
+#include "utils.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
+
+#if JUCE_WEB_BROWSER
+  #include "juce_gui_extra/juce_gui_extra.h"
+#endif
+
+#if JUCE_WINDOWS
+  #ifndef NOMINMAX
+    #define NOMINMAX
+  #endif
+  #include <windows.h>
+#elif JUCE_LINUX || JUCE_MAC
+  #include <dlfcn.h>
+#endif
 
 // TODO: Major refactor. There are SO many repitions in this file.
-enum TitleBarDropDowns { e_uiScale, e_theme, e_oversampling };
-int NtFx::RadioButtonSet::s_id { 0 };
+namespace {
+constexpr auto NAME    = std::string_view(JucePlugin_Name);
+constexpr auto SPACE   = std::string_view(" ");
+constexpr auto VERSION = std::string_view(JucePlugin_VersionString);
+constexpr auto ZERO    = std::string_view("\0");
+#ifdef DEBUG
+constexpr auto DEBUG_STR = std::string_view(" DEBUG");
+#else
+constexpr auto DEBUG_STR = std::string_view("");
+#endif
+static constexpr auto TITLE = join_v<NAME, SPACE, VERSION, DEBUG_STR, ZERO>;
 
-NtPluginAudioProcessorEditor::NtPluginAudioProcessorEditor(
-    NtPluginAudioProcessor& p)
+std::string _getAbsolutePathOfPlugin() {
+#if JUCE_WINDOWS
+  HMODULE hModule = nullptr;
+  // GetModuleHandleEx is safer than GetModuleHandle(NULL)
+  GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+          | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+      reinterpret_cast<LPCSTR>(&_getAbsolutePathOfPlugin),
+      &hModule);
+
+  char path[MAX_PATH] = { 0 };
+  if (hModule && GetModuleFileNameA(hModule, path, MAX_PATH) > 0) {
+    return std::string(path);
+  }
+  return "";
+
+#elif JUCE_LINUX || JUCE_MAC
+  Dl_info info;
+  if (dladdr(reinterpret_cast<void*>(&_getAbsolutePathOfPlugin), &info) != 0) {
+    return std::string(info.dli_fname);
+  }
+  return "";
+#else
+  return "";
+#endif
+}
+
+#if JUCE_WEB_BROWSER
+struct ManualWindow : public juce::DocumentWindow {
+  juce::WebBrowserComponent* _browser;
+  ManualWindow(const juce::String& url)
+      : juce::DocumentWindow(
+            "Manual", juce::Colours::black, juce::DocumentWindow::allButtons),
+        _browser(new juce::WebBrowserComponent()) {
+    this->setContentOwned(_browser, true);
+    this->_browser->goToURL(url);
+    this->setResizable(true, true);
+    this->setVisible(true);
+    this->centreWithSize(900, 600);
+  }
+  void closeButtonPressed() override {
+    delete this->_browser;
+    delete this;
+  }
+};
+#endif
+
+void _openManualInBrowser() {
+  auto binPath = _getAbsolutePathOfPlugin();
+  std::replace(binPath.begin(), binPath.end(), '\\', '/');
+  size_t pos = binPath.find("/Contents/");
+
+  if (pos == std::string::npos) {
+    juce::NativeMessageBox::showMessageBoxAsync(
+        juce::MessageBoxIconType::WarningIcon,
+        "Error",
+        "Failed to open manual.");
+    return;
+  }
+
+  auto bundlePath = binPath.substr(0, pos);
+  auto manPath    = bundlePath + "/Contents/Resources/manual.html";
+  DBG(NTFX_PLUGIN_NAME + ": Opening manual at '" + manPath + "'.");
+
+#if JUCE_WEB_BROWSER
+  new ManualWindow("file://" + manPath);
+#else
+  juce::String cmd = "xdg-open ";
+  #if JUCE_MAC
+  cmd = "open ";
+  #elif JUCE_WINDOWS
+  cmd = "start msedge ";
+  #endif
+  auto st = cmd + manPath;
+  system(st.toRawUTF8());
+#endif
+}
+}
+
+enum TitleBarDropDowns { e_uiScale, e_theme, e_oversampling };
+int NtFx::RadioButtonSet::_s_id { 0 };
+
+Editor::Editor(Processor& p)
     : AudioProcessorEditor(&p), proc(p),
-      meters(proc.plug.uiSpec, proc.plug.meters) {
+      meters(proc.plug.uiSpec, proc.plug.meters), helpButton("?") {
   this->_updateColours();
   for (auto& k : this->proc.plug.primaryKnobs) { this->_initPrimaryKnob(k); }
   for (auto& k : this->proc.plug.secondaryKnobs) {
     this->_initSecondaryKnob(k);
   }
-  for (auto& t : this->proc.plug.toggles) { this->_initToggle(t); }
+  for (size_t i = 0; i < this->proc.plug.knobGroups.size(); i++) {
+    this->_initKnobGroup(i, this->proc.plug.knobGroups[i]);
+  }
+  for (auto& t : this->proc.plug.toggles) { this->_makeToggle(t); }
   for (auto& g : this->proc.plug.toggleSets) { this->_initToggleGroup(g); }
   for (auto& d : this->proc.plug.dropdowns) { this->_initDropDown(d); }
   for (auto& d : this->proc.plug.radioButtons) { this->_initRadioButton(d); }
@@ -59,8 +167,9 @@ NtPluginAudioProcessorEditor::NtPluginAudioProcessorEditor(
     this->_initDropDown(d, true);
   }
 
+  auto title = std::string(TITLE);
   this->pluginNameLabel.setText(
-      JucePlugin_Name, juce::NotificationType::dontSendNotification);
+      title, juce::NotificationType::dontSendNotification);
   this->pluginNameLabel.setJustificationType(juce::Justification::right);
   this->addAndMakeVisible(this->pluginNameLabel);
 
@@ -69,27 +178,25 @@ NtPluginAudioProcessorEditor::NtPluginAudioProcessorEditor(
   this->_updateOversampling();
   this->_updateTheme();
 
+  this->helpButton.addListener(this);
+  this->addAndMakeVisible(this->helpButton);
   this->addAndMakeVisible(this->meters);
-  this->startTimerHz(this->proc.plug.uiSpec.meterRefreshRate_hz);
+  this->startTimerHz(int(this->proc.plug.uiSpec.meterRefreshRate_hz));
   this->isInitialized = true;
   this->_updateUi();
 }
 
-NtPluginAudioProcessorEditor::~NtPluginAudioProcessorEditor() {
+Editor::~Editor() {
   for (auto& toggle : this->toggles) { toggle->setLookAndFeel(nullptr); }
   for (auto& slider : this->primaryKnobs) { slider->setLookAndFeel(nullptr); }
   for (auto& slider : this->secondaryKnobs) { slider->setLookAndFeel(nullptr); }
 }
 
-void NtPluginAudioProcessorEditor::_initDropDown(
-    NtFx::DropDownSpec& spec, bool addToTitleBar) {
+void Editor::_initDropDown(NtFx::DropDownSpec& spec, bool addToTitleBar) {
   auto p_box = std::make_unique<juce::ComboBox>();
   p_box->setTitle(spec.name);
   for (size_t i = 0; i < spec.options.size(); i++) {
-    std::string option = spec.options[i];
-    std::replace(option.begin(), option.end(), '_', ' ');
-    std::transform(option.begin(), option.end(), option.begin(), ::toupper);
-    p_box->addItem(option, i + 1);
+    p_box->addItem(spec.options[i], int(i + 1));
   }
   p_box->setLookAndFeel(&this->dropDownLookAndFeel);
   p_box->setName(spec.name);
@@ -99,7 +206,9 @@ void NtPluginAudioProcessorEditor::_initDropDown(
   auto p_label = this->_makeLabel(spec.name);
   this->dropDownAttachments.emplace_back(
       new juce::AudioProcessorValueTreeState::ComboBoxAttachment(
-          this->proc.paramLayout, spec.name, *p_box));
+          this->proc._paramLayout,
+          NtFx::spacesToUnderscores(spec.name),
+          *p_box));
   if (addToTitleBar) {
     p_box->setColour(
         juce::ComboBox::ColourIds::backgroundColourId, juce::Colours::darkgrey);
@@ -113,14 +222,13 @@ void NtPluginAudioProcessorEditor::_initDropDown(
   }
 }
 
-void NtPluginAudioProcessorEditor::_initRadioButton(
-    NtFx::RadioButtonSetSpec& spec) {
+void Editor::_initRadioButton(NtFx::RadioButtonSetSpec& spec) {
   auto group = this->_makeSmallToggleSet<NtFx::RadioButtonSet>(spec);
   for (size_t i = 0; i < spec.options.size(); i++) {
     this->toggleAttachments.emplace_back(
         new juce::AudioProcessorValueTreeState::ButtonAttachment(
-            this->proc.paramLayout,
-            NtFx::makeTmpToggle(spec.name, spec.options[i], "radioButton").name,
+            this->proc._paramLayout,
+            NtFx::mangleName("rb", spec.name, spec.options[i]),
             *group->toggles[i].get()));
   }
   this->radioButtons.push_back(std::move(group));
@@ -128,96 +236,137 @@ void NtPluginAudioProcessorEditor::_initRadioButton(
   this->radioButtonLabels.push_back(std::move(p_label));
 }
 
-void NtPluginAudioProcessorEditor::_initToggleGroup(NtFx::ToggleSetSpec& spec) {
-  auto group = this->_makeSmallToggleSet<NtFx::ToggleSet>(spec);
-  for (size_t i = 0; i < spec.toggles.size(); i++) {
+void Editor::_initToggleGroup(NtFx::ToggleSetSpec& r_spec) {
+  auto group = this->_makeSmallToggleSet<NtFx::ToggleSet>(r_spec);
+  for (size_t i = 0; i < r_spec.toggles.size(); i++) {
     this->toggleAttachments.emplace_back(
         new juce::AudioProcessorValueTreeState::ButtonAttachment(
-            this->proc.paramLayout,
-            NtFx::makeTmpToggle(spec.name, spec.toggles[i].name, "toggleGroup")
-                .name,
+            this->proc._paramLayout,
+            NtFx::mangleName("tg", r_spec.name, r_spec.toggles[i].name),
             *group->toggles[i].get()));
   }
   this->toggleSets.push_back(std::move(group));
-  auto p_label = this->_makeLabel(spec.name);
+  auto p_label = this->_makeLabel(r_spec.name);
   this->toggleSetLabels.push_back(std::move(p_label));
 }
 
 template <typename T, typename spec_t>
-std::unique_ptr<T> NtPluginAudioProcessorEditor::_makeSmallToggleSet(
-    spec_t& spec) {
-  auto group = std::make_unique<T>(spec, this->proc.plug.uiSpec);
-  group->setTitle(spec.name);
-  group->setName(spec.name);
+std::unique_ptr<T> Editor::_makeSmallToggleSet(spec_t& r_spec) {
+  auto group = std::make_unique<T>(r_spec, this->proc.plug.uiSpec);
+  group->setTitle(r_spec.name);
+  group->setName(r_spec.name);
   group->addChangeListener(this);
   group->setColour(juce::Label::ColourIds::textColourId, juce::Colours::white);
   this->addAndMakeVisible(*group);
-  return std::move(group);
+  return group;
 }
 
-void NtPluginAudioProcessorEditor::_initPrimaryKnob(NtFx::KnobSpec& spec) {
-  auto p_knob  = std::make_unique<juce::Slider>(spec.name);
-  auto p_label = this->_makeLabel(spec.name);
-  this->_initKnob(spec, p_knob, p_label);
+void Editor::_initPrimaryKnob(NtFx::KnobSpec& r_spec) {
+  auto name    = NtFx::spacesToUnderscores(r_spec.name);
+  auto p_knob  = std::make_unique<juce::Slider>(name);
+  auto p_label = this->_makeLabel(name);
+  this->_initKnob(r_spec, p_knob);
   this->primaryKnobs.push_back(std::move(p_knob));
   this->primaryKnobLabels.push_back(std::move(p_label));
 }
 
-void NtPluginAudioProcessorEditor::_initSecondaryKnob(NtFx::KnobSpec& spec) {
-  std::string name = spec.name;
-  auto p_knob      = std::make_unique<juce::Slider>(name);
-  auto p_label     = this->_makeLabel(spec.name);
-  this->_initKnob(spec, p_knob, p_label);
+void Editor::_initSecondaryKnob(NtFx::KnobSpec& r_spec) {
+  auto name    = NtFx::spacesToUnderscores(r_spec.name);
+  auto p_knob  = std::make_unique<juce::Slider>(name);
+  auto p_label = this->_makeLabel(name);
+  this->_initKnob(r_spec, p_knob);
   this->secondaryKnobs.push_back(std::move(p_knob));
   this->secondaryKnobLabels.push_back(std::move(p_label));
 }
 
-void NtPluginAudioProcessorEditor::_initKnob(NtFx::KnobSpec& spec,
-    std::unique_ptr<juce::Slider>& p_slider,
-    std::unique_ptr<juce::Label>& p_label) {
-  if (!spec.p_val) { return; }
-  p_slider->setLookAndFeel(&this->knobLookAndFeel);
-  std::string name(spec.name);
-  std::replace(name.begin(), name.end(), '_', ' ');
-  p_slider->setTextValueSuffix(spec.suffix);
-  p_slider->setSliderStyle(juce::Slider::SliderStyle::Rotary);
-  p_slider->addListener(this);
-  this->addAndMakeVisible(p_slider.get());
-  this->knobAttachments.emplace_back(
-      new juce::AudioProcessorValueTreeState::SliderAttachment(
-          this->proc.paramLayout, spec.name, *p_slider));
-  p_slider->setRange(spec.minVal, spec.maxVal);
-  if (spec.midPoint) { p_slider->setSkewFactorFromMidPoint(spec.midPoint); }
+void Editor::_initKnobGroup(size_t iGroup, NtFx::KnobGroupSpec& r_spec) {
+  this->knobGroups.push_back({ });
+  this->groupKnobLabels.push_back({ });
+  auto p_label = this->_makeLabel(r_spec.name);
+  this->knobGroupLabels.push_back(std::move(p_label));
+  for (size_t i = 0; i < r_spec.primaryKnobs.size(); i++) {
+    this->_initGroupKnob(iGroup, r_spec.primaryKnobs[i]);
+  }
 }
 
-void NtPluginAudioProcessorEditor::_initToggle(NtFx::ToggleSpec& spec) {
-  auto p_toggle = std::make_unique<NtFx::Toggle>(spec.name);
-  if (spec.p_val) { this->__initToggle(p_toggle.get(), spec); }
+void Editor::_initGroupKnob(size_t iGroup, NtFx::KnobSpec& r_spec) {
+  auto p_knob  = std::make_unique<juce::Slider>(NtFx::mangleName(
+      "kg", this->proc.plug.knobGroups[iGroup].name, r_spec.name));
+  auto p_label = this->_makeLabel(r_spec.name);
+  this->_initKnob(r_spec, p_knob);
+  this->knobGroups[iGroup].push_back(std::move(p_knob));
+  this->groupKnobLabels[iGroup].push_back(std::move(p_label));
+}
+
+void Editor::_initKnob(
+    NtFx::KnobSpec& r_spec, std::unique_ptr<juce::Slider>& r_slider) {
+  if (!r_spec.p_val) { return; }
+  r_slider->setLookAndFeel(&this->knobLookAndFeel);
+  r_slider->setTextValueSuffix(r_spec.suffix);
+  r_slider->setSliderStyle(juce::Slider::SliderStyle::Rotary);
+  r_slider->addListener(this);
+  this->addAndMakeVisible(r_slider.get());
+  DBG(NTFX_PLUGIN_NAME + ": Creating attachment for slider '"
+      + r_slider->getName() + "'.");
+  this->knobAttachments.emplace_back(
+      new juce::AudioProcessorValueTreeState::SliderAttachment(
+          this->proc._paramLayout, r_slider->getName(), *r_slider));
+  r_slider->setRange(r_spec.minVal, r_spec.maxVal);
+  if (r_spec.midPoint != 0.0) {
+    r_slider->setSkewFactorFromMidPoint(r_spec.midPoint);
+  }
+}
+
+void Editor::_makeToggle(NtFx::ToggleSpec& r_spec) {
+  auto p_toggle =
+      std::make_unique<NtFx::Toggle>(NtFx::spacesToUnderscores(r_spec.name));
+  if (r_spec.p_val != nullptr) { this->_initToggle(p_toggle.get(), r_spec); }
   this->toggles.push_back(std::move(p_toggle));
 }
 
-void NtPluginAudioProcessorEditor::__initToggle(
-    NtFx::Toggle* p_toggle, NtFx::ToggleSpec& spec) {
+void Editor::_initToggle(NtFx::Toggle* p_toggle, NtFx::ToggleSpec& r_spec) {
   this->addAndMakeVisible(p_toggle);
   p_toggle->setClickingTogglesState(true);
   p_toggle->setToggleable(true);
   p_toggle->addListener(this);
-  std::string name(spec.name);
-  std::replace(name.begin(), name.end(), '_', ' ');
-  p_toggle->setButtonText(name);
+  p_toggle->setButtonText(r_spec.name);
   this->toggleAttachments.emplace_back(
       new juce::AudioProcessorValueTreeState::ButtonAttachment(
-          this->proc.paramLayout, spec.name, *p_toggle));
+          this->proc._paramLayout,
+          NtFx::spacesToUnderscores(r_spec.name),
+          *p_toggle));
 }
 
-void NtPluginAudioProcessorEditor::_initWindowSize() {
-  int nRows, nCols;
+void Editor::_initWindowSize() {
+  size_t nRows { 0 };
+  size_t nCols { 0 };
   this->_calcSliderRowsCols(this->primaryKnobs.size(),
       nRows,
       nCols,
-      this->proc.plug.uiSpec.maxRows,
-      this->proc.plug.uiSpec.maxColumns);
-  auto width = 0;
+      size_t(this->proc.plug.uiSpec.maxRows),
+      size_t(this->proc.plug.uiSpec.maxColumns));
+  this->_initWindowWidth(int(nCols));
+  this->_initWindowHeight(int(nRows));
+}
+
+void Editor::_initWindowWidth(int nCols) {
+  float pad              = 4.0f;
+  float minDropDownWidth = 0;
+  float titleBarWidth    = 0;
+  for (size_t i = 0; i < this->proc.titleBarSpec.dropdowns.size(); i++) {
+    for (auto option : this->proc.titleBarSpec.dropdowns[i].options) {
+      auto w =
+          juce::TextLayout::getStringWidth(juce::AttributedString(option)) + 50;
+      if (w > minDropDownWidth) { minDropDownWidth = w; }
+    }
+  }
+  for (size_t i = 0; i < this->proc.titleBarSpec.dropdowns.size(); i++) {
+    auto labelWidth = juce::TextLayout::getStringWidth(
+        juce::AttributedString(this->proc.titleBarSpec.dropdowns[i].name));
+    titleBarWidth += minDropDownWidth + labelWidth;
+  }
+  titleBarWidth += pad * 2;
+  float width = 0;
   if (this->proc.plug.uiSpec.includeMeters) {
     width += this->meters.getMinimalWidth();
   }
@@ -225,28 +374,79 @@ void NtPluginAudioProcessorEditor::_initWindowSize() {
       || this->proc.plug.toggleSets.size()) {
     width += this->proc.plug.uiSpec.radioButtonAreaWidth;
   }
-  width += nCols * this->proc.plug.uiSpec.knobWidth;
-  this->unscaledWindowWidth = width;
-  auto height               = 0;
+  auto primKnobsWidth = float(nCols) * this->proc.plug.uiSpec.knobWidth;
+  primKnobsWidth += 2 * this->proc.plug.uiSpec.pad;
+  auto secKnobWidth = float(this->proc.plug.secondaryKnobs.size())
+          * this->proc.plug.uiSpec.secondaryKnobWidth
+      + 4.0f * this->_pad;
+  this->knobGroupWidth = 0;
+  for (auto& g : this->proc.plug.knobGroups) {
+    if (int(g.primaryKnobs.size()) > this->proc.plug.uiSpec.nGroupRows) {
+      this->knobGroupWidth += this->proc.plug.uiSpec.groupWidth;
+    } else {
+      this->knobGroupWidth += this->proc.plug.uiSpec.groupWidth * 0.5f
+          + this->proc.plug.uiSpec.groupPad;
+    }
+  }
+  this->knobGroupWidth += 2 * this->proc.plug.uiSpec.groupPad;
+  auto mainAreaWidth = primKnobsWidth + this->knobGroupWidth;
+  width += gcem::max(mainAreaWidth, secKnobWidth);
+  this->unscaledWindowWidth = int(gcem::max(titleBarWidth, width));
+}
+
+void Editor::_initWindowHeight(int nRows) {
+  auto height = 0.0f;
   if (this->proc.plug.uiSpec.includeTitleBar) {
     height += this->proc.plug.uiSpec.titleBarHeight;
   }
-  height += nRows * this->proc.plug.uiSpec.knobHeight;
+  auto primHeight = float(nRows) * this->proc.plug.uiSpec.knobWidth
+      * this->proc.plug.uiSpec.knobHeightRatio;
+  height += primHeight;
   if (this->proc.plug.secondaryKnobs.size() != 0) {
     height += this->proc.plug.uiSpec.secondaryKnobHeight;
   }
-  if (this->proc.plug.toggles.size() != 0) {
+  if (this->proc.plug.toggles.size() || this->proc.plug.dropdowns.size()) {
     height += this->proc.plug.uiSpec.toggleHeight;
   }
-  if (this->proc.plug.uiSpec.includeMeters) {
-    auto minHeight = this->meters.getMinimalHeight();
-    if (height < minHeight) { height = minHeight; }
+  if (this->proc.plug.knobGroups.size()) {
+    height += this->proc.plug.uiSpec.labelHeight;
+    float heightLargestGroup { 0 };
+    for (auto& g : this->proc.plug.knobGroups) {
+      auto n = int(g.primaryKnobs.size());
+      float heightCurrGroup { 0 };
+      if (n <= this->proc.plug.uiSpec.nGroupRows) {
+        heightCurrGroup += (this->proc.plug.uiSpec.groupKnobHeight
+                               + this->proc.plug.uiSpec.groupPad)
+            * float(n);
+      } else {
+        heightCurrGroup += (this->proc.plug.uiSpec.groupKnobHeight
+                               + this->proc.plug.uiSpec.groupPad)
+            * float(int(n / 2) + n % 2);
+        if (!(n % 2)) {
+          heightCurrGroup += this->proc.plug.uiSpec.groupEvenColOffset;
+        }
+      }
+      if (heightCurrGroup > heightLargestGroup) {
+        heightLargestGroup = heightCurrGroup;
+      }
+    }
+
+    float groupsHeight = heightLargestGroup;
+    groupsHeight += this->proc.plug.uiSpec.labelHeight;
+    groupsHeight += this->proc.plug.uiSpec.groupPad * 2;
+    if (groupsHeight > primHeight) { height += groupsHeight - primHeight; }
   }
-  this->unscaledWindowHeight = height;
+  if (this->proc.plug.uiSpec.minWindowHeight > height) {
+    height = this->proc.plug.uiSpec.minWindowHeight;
+  }
+  this->unscaledWindowHeight = int(height);
 }
 
-void NtPluginAudioProcessorEditor::_calcSliderRowsCols(
-    int nKnobs, int& nRows, int& nColumns, int maxRows, int maxColumns) {
+void Editor::_calcSliderRowsCols(size_t nKnobs,
+    size_t& nRows,
+    size_t& nColumns,
+    size_t maxRows,
+    size_t maxColumns) {
   if (nKnobs > maxRows * maxColumns) {
     juce::NativeMessageBox::showMessageBoxAsync(
         juce::MessageBoxIconType::WarningIcon,
@@ -255,13 +455,13 @@ void NtPluginAudioProcessorEditor::_calcSliderRowsCols(
             + ".");
     return;
   }
-  int bestRows    = 1;
-  int bestColumns = nKnobs;
-  int minCells    = std::numeric_limits<int>::max();
-  for (int r = 1; r <= maxRows; ++r) {
-    int c = (nKnobs + r - 1) / r;
+  size_t bestRows  = 1;
+  auto bestColumns = nKnobs;
+  auto minCells    = std::numeric_limits<size_t>::max();
+  for (size_t r = 1; r <= maxRows; ++r) {
+    auto c = (nKnobs + r - 1) / r;
     if (c > maxColumns) { continue; }
-    int cells = r * c;
+    auto cells = r * c;
     if (cells < minCells) {
       minCells    = cells;
       bestRows    = r;
@@ -272,7 +472,7 @@ void NtPluginAudioProcessorEditor::_calcSliderRowsCols(
   nColumns = bestColumns;
 }
 
-void NtPluginAudioProcessorEditor::paint(juce::Graphics& g) {
+void Editor::paint(juce::Graphics& g) {
   g.fillAll(juce::Colour(this->proc.plug.uiSpec.backgroundColour));
   g.setColour(juce::Colours::darkgrey);
   for (size_t i = 0; i < grayAreas.size(); i++) {
@@ -285,12 +485,12 @@ void NtPluginAudioProcessorEditor::paint(juce::Graphics& g) {
   }
 }
 
-void NtPluginAudioProcessorEditor::resized() {
-  DBG("Resized");
+void Editor::resized() {
+  DBG(NTFX_PLUGIN_NAME + ": Resized");
   this->_updateUi();
 }
 
-void NtPluginAudioProcessorEditor::_updateUi() {
+void Editor::_updateUi() {
   if (!this->isInitialized) { return; }
   this->grayAreas.clear();
   this->borderedAreas.clear();
@@ -300,35 +500,42 @@ void NtPluginAudioProcessorEditor::_updateUi() {
   this->dropDownLookAndFeel.fontSize = this->proc.plug.uiSpec.defaultFontSize
       * this->uiScale * this->titleBarScale;
   this->dropDownLookAndFeel.uiScale = this->uiScale * this->titleBarScale;
-
-  auto area = this->getLocalBounds();
-  if (this->proc.plug.uiSpec.includeTitleBar) { this->_updateTitleBar(area); }
-  this->pad = 10 * this->uiScale;
-  area.reduce(this->pad, this->pad);
+  auto area                         = this->getLocalBounds();
+  if (this->proc.plug.uiSpec.includeTitleBar) { this->_placeTitleBar(area); }
+  this->_pad = this->proc.plug.uiSpec.pad * this->uiScale;
+  area.reduce(int(this->_pad), int(this->_pad));
   if (this->proc.plug.uiSpec.includeMeters
       && this->proc.plug.meters.size() != 0) {
-    this->_updateMeters(area);
+    this->_placeMeters(area);
   }
   if (this->proc.plug.radioButtons.size()
       || this->proc.plug.toggleSets.size()) {
     this->_placeSmallTogglesArea(area);
   }
-  if (this->proc.plug.toggles.size()) { this->_placeBottomRow(area); }
+  if (this->proc.plug.toggles.size() || this->proc.plug.dropdowns.size()) {
+    this->_placeBottomRow(area);
+  }
   if (this->proc.plug.uiSpec.includeSecondaryKnobs
       && this->proc.plug.secondaryKnobs.size()) {
-    this->_updateSecondaryKnobs(area);
+    this->_placeSecondaryKnobs(area);
   }
-  if (this->proc.plug.primaryKnobs.size()) { this->_updatePrimaryKnobs(area); }
+  if (this->proc.plug.knobGroups.size()) {
+    auto knobGroupArea =
+        area.removeFromRight(int(this->knobGroupWidth * this->uiScale));
+    this->_placeKnobGroups(knobGroupArea);
+  }
+  if (this->proc.plug.primaryKnobs.size()) { this->_placePrimaryKnobs(area); }
+  this->_conformUiSilderValues();
   this->repaint();
 }
 
-void NtPluginAudioProcessorEditor::_updateTitleBar(juce::Rectangle<int>& area) {
-  auto pad = 4.0f * this->uiScale;
-  auto titleBarArea =
-      area.removeFromTop(this->proc.plug.uiSpec.titleBarHeight * this->uiScale);
+void Editor::_placeTitleBar(juce::Rectangle<int>& area) {
+  int pad           = int(4.0f * this->uiScale);
+  auto titleBarArea = area.removeFromTop(
+      int(this->proc.plug.uiSpec.titleBarHeight * this->uiScale));
   this->grayAreas.push_back(titleBarArea);
   titleBarArea.reduce(pad, pad);
-  for (int i = 0; i < this->proc.titleBarSpec.dropdowns.size(); i++) {
+  for (size_t i = 0; i < this->proc.titleBarSpec.dropdowns.size(); i++) {
     auto font       = juce::FontOptions(this->proc.plug.uiSpec.defaultFontSize
         * this->uiScale * this->titleBarScale);
     auto labelWidth = (juce::TextLayout::getStringWidth(juce::AttributedString(
@@ -345,34 +552,36 @@ void NtPluginAudioProcessorEditor::_updateTitleBar(juce::Rectangle<int>& area) {
     this->titleBarDropDownLabels[i]->setColour(
         juce::Label::ColourIds::textColourId, juce::Colours::white);
     this->titleBarDropDownLabels[i]->setBounds(
-        titleBarArea.removeFromLeft(labelWidth));
+        titleBarArea.removeFromLeft(int(labelWidth)));
     this->titleBarDropDowns[i]->setBounds(
-        titleBarArea.removeFromLeft(dropDownWidth));
+        titleBarArea.removeFromLeft(int(dropDownWidth)));
   }
+  this->helpButton.setBounds(titleBarArea.removeFromRight(
+      int(this->proc.plug.uiSpec.titleBarHeight * this->uiScale) - 2 * pad));
+  titleBarArea.removeFromRight(pad);
   this->pluginNameLabel.setFont(
       juce::FontOptions(this->proc.plug.uiSpec.defaultFontSize * this->uiScale,
           juce::Font::FontStyleFlags::italic));
   this->pluginNameLabel.setBounds(titleBarArea);
 }
 
-void NtPluginAudioProcessorEditor::_updateMeters(juce::Rectangle<int>& area) {
-  this->meters.setOnlyShowLeft(this->proc.monoMode);
-  auto meterArea =
-      area.removeFromLeft(this->meters.getMinimalWidth() * this->uiScale);
+void Editor::_placeMeters(juce::Rectangle<int>& area) {
+  this->meters.setOnlyShowLeft(this->proc.plug.monoMode);
+  auto meterArea = area.removeFromLeft(
+      int(float(this->meters.getMinimalWidth()) * this->uiScale));
   this->meters.setFontSize(
-      this->proc.plug.uiSpec.defaultFontSize * this->uiScale * 0.9);
+      this->proc.plug.uiSpec.defaultFontSize * this->uiScale * 0.9f);
   this->meters.setUiScale(this->uiScale);
   this->meters.updateRelease(this->proc.plug.uiSpec.meterRefreshRate_hz);
   this->meters.setBounds(meterArea);
   this->borderedAreas.push_back(meterArea);
 }
 
-void NtPluginAudioProcessorEditor::_placeSmallTogglesArea(
-    juce::Rectangle<int>& area) {
+void Editor::_placeSmallTogglesArea(juce::Rectangle<int>& area) {
   auto _area = area.removeFromRight(
-      this->proc.plug.uiSpec.radioButtonAreaWidth * this->uiScale);
+      int(this->proc.plug.uiSpec.radioButtonAreaWidth * this->uiScale));
   this->borderedAreas.push_back(_area);
-  float pad = 7 * this->uiScale;
+  auto pad = int(7.0f * this->uiScale);
   _area.removeFromLeft(pad);
   this->_placeSmallToggles(_area,
       this->proc.plug.radioButtons.size(),
@@ -385,43 +594,48 @@ void NtPluginAudioProcessorEditor::_placeSmallTogglesArea(
 }
 
 template <typename T>
-void NtPluginAudioProcessorEditor::_placeSmallToggles(
-    juce::Rectangle<int>& area,
-    int size,
+void Editor::_placeSmallToggles(juce::Rectangle<int>& area,
+    size_t size,
     std::vector<std::unique_ptr<juce::Label>>& labels,
-    std::vector<std::unique_ptr<T>>& toggles) {
+    std::vector<std::unique_ptr<T>>& _toggles) {
   for (size_t i = 0; i < size; i++) {
     labels[i]->setFont(juce::FontOptions(
         this->proc.plug.uiSpec.defaultFontSize * this->uiScale));
-    area.removeFromTop(pad);
-    labels[i]->setBounds(
-        area.removeFromTop(this->proc.plug.uiSpec.labelHeight * this->uiScale));
-    toggles[i]->uiScale = this->uiScale;
-    toggles[i]->updateUi();
-    toggles[i]->setBounds(area.removeFromTop(toggles[i]->toggles.size()
-        * this->proc.plug.uiSpec.radioButtonHeight * this->uiScale));
+    area.removeFromTop(int(this->_pad));
+    labels[i]->setBounds(area.removeFromTop(
+        int(this->proc.plug.uiSpec.labelHeight * this->uiScale)));
+    _toggles[i]->uiScale = this->uiScale;
+    _toggles[i]->updateUi();
+    _toggles[i]->setBounds(
+        area.removeFromTop(int(float(_toggles[i]->toggles.size())
+            * this->proc.plug.uiSpec.radioButtonHeight * this->uiScale)));
   }
 }
 
-void NtPluginAudioProcessorEditor::_placeBottomRow(juce::Rectangle<int>& area) {
+void Editor::_placeBottomRow(juce::Rectangle<int>& area) {
   auto bottomRowArea = area.removeFromBottom(
-      this->proc.plug.uiSpec.toggleHeight * this->uiScale);
+      int(this->proc.plug.uiSpec.toggleHeight * this->uiScale));
   this->borderedAreas.push_back(bottomRowArea);
-  auto nToggles    = this->proc.plug.toggles.size();
-  auto nDropdowns  = this->proc.plug.dropdowns.size();
-  auto nElements   = nToggles + nDropdowns * 2;
+  auto nToggles    = int(this->proc.plug.toggles.size());
+  auto nDropdowns  = int(this->proc.plug.dropdowns.size());
+  auto nElements   = nToggles + nDropdowns;
   auto columnWidth = bottomRowArea.getWidth() / nElements;
   this->_placeDropdowns(bottomRowArea, columnWidth);
   this->_placeToggles(bottomRowArea, columnWidth);
 }
 
-void NtPluginAudioProcessorEditor::_placeDropdowns(
-    juce::Rectangle<int>& area, size_t columnWidth) {
+void Editor::_placeDropdowns(juce::Rectangle<int>& area, int columnWidth) {
   for (size_t i = 0; i < this->proc.plug.dropdowns.size(); i++) {
-    auto dropdownArea = area.removeFromLeft(columnWidth * 2);
-    auto labelArea    = dropdownArea.removeFromLeft(columnWidth);
-    dropdownArea.reduce(this->pad, this->pad);
-    labelArea.reduce(this->pad, this->pad);
+    auto dropdownArea = area.removeFromLeft(columnWidth);
+    auto labelArea    = juce::Rectangle<int>();
+    if (!this->proc.plug.dropdowns[i].hideName) {
+      labelArea = dropdownArea.removeFromLeft(columnWidth / 2);
+      labelArea.reduce(int(this->_pad), int(this->_pad));
+      this->dropDownLabels[i]->setBounds(labelArea);
+      this->dropDownLabels[i]->setFont(juce::FontOptions(
+          this->proc.plug.uiSpec.defaultFontSize * 0.8f * this->uiScale));
+    }
+    dropdownArea.reduce(int(this->_pad), int(this->_pad));
     this->dropDowns[i]->setBounds(dropdownArea);
     this->dropDowns[i]->setColour(juce::ComboBox::ColourIds::textColourId,
         juce::Colour(this->proc.plug.uiSpec.foregroundColour));
@@ -429,16 +643,13 @@ void NtPluginAudioProcessorEditor::_placeDropdowns(
         juce::Colour(this->proc.plug.uiSpec.foregroundColour));
     this->dropDowns[i]->setColour(juce::ComboBox::ColourIds::backgroundColourId,
         juce::Colour(this->proc.plug.uiSpec.backgroundColour));
-    this->dropDownLabels[i]->setBounds(labelArea);
-    this->dropDownLabels[i]->setFont(juce::FontOptions(
-        this->proc.plug.uiSpec.defaultFontSize * this->uiScale));
   }
 }
-void NtPluginAudioProcessorEditor::_placeToggles(
-    juce::Rectangle<int>& area, size_t columnWidth) {
+
+void Editor::_placeToggles(juce::Rectangle<int>& area, int columnWidth) {
   for (size_t i = 0; i < this->proc.plug.toggles.size(); i++) {
     auto toggleArea = area.removeFromLeft(columnWidth);
-    toggleArea.reduce(this->pad, this->pad);
+    toggleArea.reduce(int(this->_pad), int(this->_pad));
     this->toggles[i]->setBounds(toggleArea);
     this->toggles[i]->fontSize =
         this->proc.plug.uiSpec.defaultFontSize * this->uiScale;
@@ -446,49 +657,121 @@ void NtPluginAudioProcessorEditor::_placeToggles(
   }
 }
 
-void NtPluginAudioProcessorEditor::_updateSecondaryKnobs(
-    juce::Rectangle<int>& area) {
+void Editor::_placeSecondaryKnobs(juce::Rectangle<int>& area) {
   auto secondaryKnobsArea = area.removeFromBottom(
-      this->proc.plug.uiSpec.secondaryKnobHeight * this->uiScale);
+      int(this->proc.plug.uiSpec.secondaryKnobHeight * this->uiScale));
   this->borderedAreas.push_back(secondaryKnobsArea);
-  secondaryKnobsArea.reduce(this->pad, this->pad);
+  secondaryKnobsArea.reduce(int(this->_pad), int(this->_pad));
   for (size_t i = 0; i < this->proc.plug.secondaryKnobs.size(); i++) {
     auto knobArea = secondaryKnobsArea.removeFromLeft(
-        this->proc.plug.uiSpec.secondaryKnobWidth * this->uiScale);
+        int(this->proc.plug.uiSpec.secondaryKnobWidth * this->uiScale));
     auto labelArea = knobArea.removeFromTop(
-        this->proc.plug.uiSpec.labelHeight * this->uiScale);
+        int(this->proc.plug.uiSpec.labelHeight * this->uiScale));
     this->secondaryKnobLabels[i]->setBounds(labelArea);
     this->secondaryKnobs[i]->setBounds(knobArea);
     this->secondaryKnobLabels[i]->setFont(juce::FontOptions(
         this->proc.plug.uiSpec.defaultFontSize * this->uiScale));
     this->secondaryKnobs[i]->setTextBoxStyle(juce::Slider::TextBoxBelow,
         false,
-        80 * this->uiScale,
-        this->proc.plug.uiSpec.labelHeight * this->uiScale);
+        int(80.0f * this->uiScale),
+        int(this->proc.plug.uiSpec.labelHeight * this->uiScale));
     this->secondaryKnobs[i]->setEnabled(
         this->proc.plug.secondaryKnobs[i].isActive);
   }
 }
 
-void NtPluginAudioProcessorEditor::_updatePrimaryKnobs(
-    juce::Rectangle<int>& area) {
-  auto pad    = 10 * this->uiScale;
+void Editor::_placeKnobGroups(juce::Rectangle<int>& area) {
+  float nColsTotal = 0;
+  for (auto& g : this->proc.plug.knobGroups) {
+    if (g.primaryKnobs.size() <= this->proc.plug.uiSpec.nGroupRows) {
+      nColsTotal += 1;
+    } else {
+      nColsTotal += 2;
+    }
+  }
+  float colWidth = float(area.getWidth()) / nColsTotal;
+  for (size_t i = 0; i < this->proc.plug.knobGroups.size(); i++) {
+    auto& g         = this->proc.plug.knobGroups[i];
+    auto groupWidth = colWidth;
+    if (g.primaryKnobs.size() > this->proc.plug.uiSpec.nGroupRows) {
+      groupWidth *= 2;
+    }
+    auto groupArea = area.removeFromLeft(int(groupWidth));
+    this->borderedAreas.push_back(groupArea);
+    groupArea.removeFromBottom(
+        int(this->proc.plug.uiSpec.groupPad * this->uiScale));
+    groupArea.removeFromLeft(
+        int(this->proc.plug.uiSpec.groupPad * this->uiScale));
+    groupArea.removeFromRight(
+        int(this->proc.plug.uiSpec.groupPad * this->uiScale));
+    groupArea.removeFromTop(
+        int(this->proc.plug.uiSpec.groupPad / 2.0f * this->uiScale));
+    auto groupLableArea =
+        groupArea.removeFromTop(int(this->proc.plug.uiSpec.labelHeight));
+    this->knobGroupLabels[i]->setBounds(groupLableArea);
+    auto nRhs = g.primaryKnobs.size() / 2;
+    auto nLhs = nRhs + g.primaryKnobs.size() % 2;
+    if (g.primaryKnobs.size() <= this->proc.plug.uiSpec.nGroupRows) {
+      this->_placeGruopKnobColumn(
+          groupArea, g.primaryKnobs.size(), i, 1, false);
+    } else {
+      auto lArea = groupArea.removeFromLeft(groupArea.getWidth() / 2);
+      auto pad   = int(this->proc.plug.uiSpec.groupPad / 2.0f * this->uiScale);
+      lArea.removeFromRight(pad);
+      this->_placeGruopKnobColumn(lArea, nLhs, i, 2, false);
+      auto rArea = groupArea;
+      rArea.removeFromTop(
+          int(this->proc.plug.uiSpec.groupEvenColOffset * this->uiScale));
+      rArea.removeFromLeft(pad);
+      this->_placeGruopKnobColumn(rArea, nRhs, i, 2, true);
+    }
+  }
+}
+
+void Editor::_placeGruopKnobColumn(juce::Rectangle<int>& colArea,
+    size_t n,
+    size_t i,
+    size_t nCols,
+    bool even) {
+  for (size_t j = 0; j < n; j++) {
+    colArea.removeFromTop(int(this->proc.plug.uiSpec.groupPad * this->uiScale));
+    auto kArea = colArea.removeFromTop(
+        int(this->proc.plug.uiSpec.groupKnobHeight * this->uiScale));
+    auto labelArea = kArea.removeFromTop(
+        int(this->proc.plug.uiSpec.labelHeight * this->uiScale));
+    if (!this->groupKnobLabels[i][j * nCols + even]) { continue; }
+    this->groupKnobLabels[i][j * nCols + even]->setBounds(labelArea);
+    this->knobGroups[i][j * nCols + even]->setBounds(kArea);
+    this->groupKnobLabels[i][j * nCols + even]->setFont(juce::FontOptions(
+        this->proc.plug.uiSpec.defaultFontSize * this->uiScale));
+    this->knobGroups[i][j * nCols + even]->setTextBoxStyle(
+        juce::Slider::TextBoxBelow,
+        false,
+        colArea.getWidth(),
+        int(this->proc.plug.uiSpec.labelHeight * this->uiScale));
+    this->knobGroups[i][j * nCols + even]->setEnabled(
+        this->proc.plug.knobGroups[i].primaryKnobs[j * nCols + even].isActive);
+  }
+}
+
+void Editor::_placePrimaryKnobs(juce::Rectangle<int>& area) {
+  auto pad    = int(10.0f * this->uiScale);
   auto nKnobs = this->proc.plug.primaryKnobs.size();
-  int nColumns;
-  int nRows;
+  size_t nColumns { 0 };
+  size_t nRows { 0 };
   this->_calcSliderRowsCols(nKnobs,
       nRows,
       nColumns,
-      this->proc.plug.uiSpec.maxRows,
-      this->proc.plug.uiSpec.maxColumns);
+      size_t(this->proc.plug.uiSpec.maxRows),
+      size_t(this->proc.plug.uiSpec.maxColumns));
   auto knobsArea = area;
   this->borderedAreas.push_back(knobsArea);
   size_t iKnob     = 0;
-  auto columnWidth = knobsArea.getWidth() / nColumns;
-  auto rowHeight   = knobsArea.getHeight() / nRows;
-  if (rowHeight > this->proc.plug.uiSpec.knobHeight * this->uiScale) {
-    rowHeight = this->proc.plug.uiSpec.knobHeight * this->uiScale;
-  }
+  auto columnWidth = knobsArea.getWidth() / int(nColumns);
+  auto rowHeight   = knobsArea.getHeight() / int(nRows);
+  auto knobHeight  = int(this->proc.plug.uiSpec.knobWidth
+      * this->proc.plug.uiSpec.knobHeightRatio * this->uiScale);
+  if (rowHeight > knobHeight) { rowHeight = knobHeight; }
   for (size_t i = 0; i < nRows; i++) {
     auto rowArea = knobsArea.removeFromTop(rowHeight);
     rowArea.removeFromTop(pad);
@@ -497,7 +780,9 @@ void NtPluginAudioProcessorEditor::_updatePrimaryKnobs(
       if (iKnob >= nKnobs) { break; }
       auto knobArea  = rowArea.removeFromLeft(columnWidth);
       auto labelArea = knobArea.removeFromTop(
-          this->proc.plug.uiSpec.labelHeight * this->uiScale);
+          int(this->proc.plug.uiSpec.labelHeight * this->uiScale));
+      knobArea.removeFromLeft(int(float(this->_pad) * this->uiScale));
+      knobArea.removeFromRight(int(float(this->_pad) * this->uiScale));
       this->primaryKnobLabels[iKnob]->setBounds(labelArea);
       this->primaryKnobs[iKnob]->setBounds(knobArea);
       this->primaryKnobs[iKnob]->setEnabled(
@@ -508,8 +793,8 @@ void NtPluginAudioProcessorEditor::_updatePrimaryKnobs(
   for (auto& k : this->primaryKnobs) {
     k->setTextBoxStyle(juce::Slider::TextBoxBelow,
         false,
-        80 * this->uiScale,
-        this->proc.plug.uiSpec.labelHeight * this->uiScale);
+        int(this->proc.plug.uiSpec.knobWidth * this->uiScale),
+        int(this->proc.plug.uiSpec.labelHeight * this->uiScale));
   }
   for (auto& l : this->primaryKnobLabels) {
     l->setFont(juce::FontOptions(
@@ -517,7 +802,7 @@ void NtPluginAudioProcessorEditor::_updatePrimaryKnobs(
   }
 }
 
-void NtPluginAudioProcessorEditor::_updateColours() {
+void Editor::_updateColours() {
   this->knobLookAndFeel.backgroundColour =
       this->proc.plug.uiSpec.backgroundColour;
   this->knobLookAndFeel.foregroundColour =
@@ -540,12 +825,16 @@ void NtPluginAudioProcessorEditor::_updateColours() {
       juce::Colour(this->proc.plug.uiSpec.foregroundColour));
   for (auto& knob : this->primaryKnobs) { knob->lookAndFeelChanged(); }
   for (auto& knob : this->secondaryKnobs) { knob->lookAndFeelChanged(); }
+  for (auto& g : this->knobGroups) {
+    for (auto& knob : g) { knob->lookAndFeelChanged(); }
+  }
 }
 
-void NtPluginAudioProcessorEditor::timerCallback() {
+void Editor::timerCallback() {
   for (size_t i = 0; i < this->meters.meters.size(); i++) {
-    this->meters.refresh(
-        i, this->proc.plug.getAndResetPeakLevel(i), this->proc.plug.getRms(i));
+    this->meters.refresh(i,
+        this->proc.plug.getAndResetPeakLevel(
+            i) /*, this->proc.plug.getRms(i)*/);
   }
   if (this->proc.plug.uiNeedsUpdate) {
     this->_updateUi();
@@ -553,30 +842,71 @@ void NtPluginAudioProcessorEditor::timerCallback() {
   }
 }
 
-void NtPluginAudioProcessorEditor::sliderValueChanged(juce::Slider* p_slider) {
+void Editor::sliderValueChanged(juce::Slider* p_slider) {
   auto name   = p_slider->getName().toStdString();
   auto* p_val = this->proc.plug.getKnobValuePtr(name);
+  *p_val      = signal_t(p_slider->getValue());
   if (!p_val) {
-    DBG("Knob name in UI not found in plugin knobs.");
+    DBG(NTFX_PLUGIN_NAME + ": Knob name in UI not found in plugin knobs: '"
+        + name + '.');
     return;
   }
-  *p_val = p_slider->getValue();
   this->proc.plug.update();
+  this->_conformUiSilderValues();
 }
 
-void NtPluginAudioProcessorEditor::buttonClicked(juce::Button* p_button) {
-  auto name   = p_button->getName().toStdString();
+void Editor::_conformUiSilderValues() {
+  // TODO: conform dropdowns, toggles, radiobuttons.
+  // TODO: DRY
+  bool updateNeeded { false };
+  for (size_t i = 0; i < this->primaryKnobs.size(); i++) {
+    if (this->proc.plug.primaryKnobs[i].name == "") { continue; }
+    auto juceSliderVal = this->primaryKnobs[i]->getValue();
+    auto ntKnobVal     = *this->proc.plug.primaryKnobs[i].p_val;
+    if (gcem::abs(ntKnobVal - juceSliderVal) > 1e-6) {
+      this->primaryKnobs[i]->setValue(ntKnobVal, juce::dontSendNotification);
+      updateNeeded = true;
+    }
+  }
+  for (size_t i = 0; i < this->secondaryKnobs.size(); i++) {
+    auto juceSliderVal = this->secondaryKnobs[i]->getValue();
+    auto ntKnobVal     = *this->proc.plug.secondaryKnobs[i].p_val;
+    if (gcem::abs(ntKnobVal - juceSliderVal) > 1e-6) {
+      this->secondaryKnobs[i]->setValue(ntKnobVal, juce::dontSendNotification);
+      updateNeeded = true;
+    }
+  }
+  for (size_t i = 0; i < this->knobGroups.size(); i++) {
+    for (size_t j = 0; j < this->knobGroups[i].size(); j++) {
+      auto juceSliderVal = this->knobGroups[i][j]->getValue();
+      auto ntKnobVal     = *this->proc.plug.knobGroups[i].primaryKnobs[j].p_val;
+      if (gcem::abs(ntKnobVal - juceSliderVal) > 1e-6) {
+        this->knobGroups[i][j]->setValue(ntKnobVal, juce::dontSendNotification);
+        updateNeeded = true;
+      }
+    }
+  }
+  if (updateNeeded) { this->proc.plug.update(); }
+}
+
+void Editor::buttonClicked(juce::Button* p_button) {
+  auto name = p_button->getName().toStdString();
+  if (name == "?") {
+    _openManualInBrowser();
+    return;
+  }
   auto* p_val = this->proc.plug.getToggleValuePtr(name);
   if (!p_val) {
-    DBG("Toggle name in UI not found in plugin toggles.");
+    DBG(NTFX_PLUGIN_NAME + ": Toggle name in UI not found in plugin toggles: '"
+        + name + "'.");
     return;
   }
   *p_val = p_button->getToggleState();
   this->proc.plug.update();
+  this->_conformUiSilderValues();
 }
 
-void NtPluginAudioProcessorEditor::changeListenerCallback(
-    juce::ChangeBroadcaster* p_b) {
+void Editor::changeListenerCallback(juce::ChangeBroadcaster* p_b) {
   for (size_t i = 0; i < this->proc.plug.radioButtons.size(); i++) {
     auto& r = this->radioButtons[i];
     if (p_b != r.get()) { continue; }
@@ -591,19 +921,21 @@ void NtPluginAudioProcessorEditor::changeListenerCallback(
     for (size_t j = 0; j < this->proc.plug.toggleSets[i].toggles.size(); j++) {
       auto& t = this->proc.plug.toggleSets[i].toggles[j];
       if (!t.p_val) {
-        DBG("Toggle value in group is null.");
+        DBG(NTFX_PLUGIN_NAME + ": Toggle value in group is null.");
         continue;
       }
       *t.p_val = g->toggles[j]->getToggleState();
     }
     this->proc.plug.update();
     this->proc.plug.uiNeedsUpdate = true;
+    this->_conformUiSilderValues();
     return;
   }
-  DBG("RadioButton name in UI not found in plugin toggles.");
+  DBG(NTFX_PLUGIN_NAME
+      + ": RadioButton name in UI not found in plugin toggles.");
 }
 
-void NtPluginAudioProcessorEditor::comboBoxChanged(juce::ComboBox* p_box) {
+void Editor::comboBoxChanged(juce::ComboBox* p_box) {
   if (this->titleBarDropDowns.size() < 3) { return; }
   if (p_box == this->titleBarDropDowns[e_uiScale].get()) {
     this->_updateUiScale();
@@ -614,24 +946,31 @@ void NtPluginAudioProcessorEditor::comboBoxChanged(juce::ComboBox* p_box) {
   }
   auto name  = p_box->getName().toStdString();
   auto p_val = this->proc.plug.getDropDownValuePtr(name);
-  if (!p_val) { return; }
+  if (!p_val) {
+    DBG(NTFX_PLUGIN_NAME + ": Failed to get dropdown value for '" + name
+        + "'.");
+    return;
+  }
   *p_val = p_box->getSelectedId() - 1;
   this->proc.plug.update();
+  this->_conformUiSilderValues();
 }
 
-void NtPluginAudioProcessorEditor::_updateUiScale() {
+void Editor::_updateUiScale() {
   auto p_box    = this->titleBarDropDowns[e_uiScale].get();
-  this->uiScale = 0.5 + 0.25 * (p_box->getSelectedId() - 1);
-  this->setSize(this->unscaledWindowWidth * this->uiScale,
-      this->unscaledWindowHeight * this->uiScale);
+  this->uiScale = 0.5f + 0.25f * (float(p_box->getSelectedId()) - 1.0f);
+  this->setSize(int(float(this->unscaledWindowWidth) * this->uiScale),
+      int(float(this->unscaledWindowHeight) * this->uiScale));
 }
 
-void NtPluginAudioProcessorEditor::_updateOversampling() {
+void Editor::_updateOversampling() {
   auto p_box = this->titleBarDropDowns[e_oversampling].get();
-  this->proc.updateOversampling(p_box->getSelectedId());
+  auto mode  = p_box->getSelectedId();
+  if (this->proc.src.mode == mode) { return; }
+  this->proc.updateOversampling(mode);
 }
 
-void NtPluginAudioProcessorEditor::_updateTheme() {
+void Editor::_updateTheme() {
   if (!(this->proc.plug.uiSpec.backgroundColour == 0xFF000000
           || this->proc.plug.uiSpec.backgroundColour == 0xFFFFFFFF)
       || !(this->proc.plug.uiSpec.foregroundColour == 0xFF000000
@@ -656,13 +995,12 @@ void NtPluginAudioProcessorEditor::_updateTheme() {
   this->_updateUi();
 }
 
-std::unique_ptr<juce::Label> NtPluginAudioProcessorEditor::_makeLabel(
-    const std::string name) {
-  auto _name   = name;
-  auto p_label = std::make_unique<juce::Label>(_name);
-  std::replace(_name.begin(), _name.end(), '_', ' ');
-  p_label->setText(_name, juce::NotificationType::dontSendNotification);
+std::unique_ptr<juce::Label> Editor::_makeLabel(const std::string name) {
+  auto labelText = name;
+  std::replace(labelText.begin(), labelText.end(), '_', ' ');
+  auto p_label = std::make_unique<juce::Label>(name);
+  p_label->setText(labelText, juce::NotificationType::dontSendNotification);
   p_label->setJustificationType(juce::Justification::centred);
   this->addAndMakeVisible(*p_label);
-  return std::move(p_label);
+  return p_label;
 }

@@ -21,8 +21,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gcem.hpp"
-#include "lib/utils.h"
+#include "lib/gcem.h"
+#include <cmath>
 #include <cstddef>
 #include <type_traits>
 
@@ -35,8 +35,13 @@ struct Mono {
   signal_t l { 0 };
   Mono() : l(0) { }
   Mono(signal_t v) : l(v) { }
-  Mono(signal_t l, signal_t r) : l((l + r) / 2) { }
-  Mono(Stereo<signal_t> x) : l(x.l, x.r) { };
+  Mono(signal_t _l, signal_t _r) : l((_l + _r) / 2) { }
+  Mono(Stereo<signal_t> x) : l(x.l, x.r) { }
+
+  Mono(Mono&&) noexcept            = default;
+  Mono(Mono&) noexcept             = default;
+  ~Mono()                          = default;
+  Mono& operator=(Mono&&) noexcept = default;
   Mono<signal_t>& operator=(const Mono<signal_t>& x) noexcept {
     this->l = x.l;
     return *this;
@@ -226,6 +231,7 @@ static inline void ensureFinite(
  */
 template <typename signal_t>
 struct Stereo {
+
   signal_t l { 0 };
   signal_t r { 0 };
   Stereo() : l(0.0f), r(0.0f) {
@@ -233,13 +239,19 @@ struct Stereo {
         std::is_floating_point_v<signal_t>, "Type must be floating point.");
   }
   Stereo(signal_t x) : l(x), r(x) { }
-  Stereo(signal_t l, signal_t r) : l(l), r(r) { }
-  Stereo(Mono<signal_t> l, Mono<signal_t> r) : l(l.l), r(r.l) { }
+  Stereo(signal_t _l, signal_t _r) : l(_l), r(_r) { }
+  Stereo(Mono<signal_t> _l, Mono<signal_t> _r) : l(_l.l), r(_r.l) { }
+  Stereo(Stereo&& x) noexcept : l(x.l), r(x.r) { }
+  Stereo(Stereo& x) noexcept : l(x.l), r(x.r) { }
+  Stereo(const Stereo& x) noexcept : l(x.l), r(x.r) { }
+  ~Stereo()                            = default;
+  Stereo& operator=(Stereo&&) noexcept = default;
   Stereo<signal_t>& operator=(const Stereo<signal_t>& x) noexcept {
     this->l = x.l;
     this->r = x.r;
     return *this;
   }
+
   Stereo<signal_t>& operator=(const signal_t& x) noexcept {
     this->l = x;
     this->r = x;
@@ -301,8 +313,10 @@ struct Stereo {
    * @return signal_t Result.
    */
   signal_t avgSquared() const noexcept {
-    return (this->l * this->l + this->r * this->r) * 0.5f;
+    return (this->l * this->l + this->r * this->r) * 0.5;
   }
+
+  signal_t avg() const noexcept { return (this->l + this->r) * 0.5; }
 
   /**
    * @brief Returns the larges of left and right disregarding sign.
@@ -330,6 +344,13 @@ struct Stereo {
   Stereo<signal_t> abs() const noexcept {
     return { gcem::abs(this->l), gcem::abs(this->r) };
   }
+
+  /**
+   * @brief Returns a new Stereo with left and right channels swapped.
+   *
+   * @return Stereo<signal_t>
+   */
+  Stereo<signal_t> swap() const noexcept { return { this->r, this->l }; }
 };
 template <typename signal_t>
 static inline Stereo<signal_t> operator+(
@@ -422,6 +443,34 @@ static inline Stereo<signal_t> operator*(
   return { (y.l * signal_t(x)), (y.r * signal_t(x)) };
 }
 
+// #define NTFX_OPTIMIZE_ENSURE_FINITE
+// #define NTFX_DISABLE_ENSURE_FINITE
+
+/**
+ * @brief Sets input to 'def' if not a finite number.
+ *
+ * @tparam signal_t Datatype.
+ * @param x Value to validate.
+ * @param def Default value to use if 'x' is not valid.
+ */
+template <typename signal_t>
+static inline void ensureFinite(
+    signal_t& x, signal_t def = signal_t(0)) noexcept {
+#ifdef NTFX_DISABLE_ENSURE_FINITE
+  return;
+#endif
+#ifdef NTFX_OPTIMIZE_ENSURE_FINITE
+  signal_t y = def;
+  if (x == x) {
+    if (gcem::abs(x) > std::numeric_limits<signal_t>::max()) { x = y; }
+  } else {
+    x = y;
+  }
+#else
+  if (!std::isfinite(x)) { x = def; }
+#endif
+}
+
 /**
  * @brief Sets 'x' to 0 if it is not a finite number.
  *
@@ -443,3 +492,4 @@ typedef double signal_t;
 typedef float signal_t;
 #endif
 using Audio = NtFx::Stereo<signal_t>;
+#define NTFX_PI signal_t(GCEM_PI)

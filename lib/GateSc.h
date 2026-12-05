@@ -38,7 +38,7 @@ namespace Gate {
   enum State { open, hold, release, closed };
 
   struct Sc : public ComponentBase<Audio> {
-    PeakSensor sensor;
+    PeakSensorMono sensor;
     ScSettings settings;
     State state;
     signal_t _slopeRel { 0 };
@@ -48,27 +48,27 @@ namespace Gate {
     int _nHold { 0 };
     int _holdCount { 0 };
 
-    virtual Audio process(Audio x) noexcept override {
+    Audio process(Audio x) noexcept override {
       auto xSc = x.absMax();
       auto y   = this->gateSc_db(xSc);
       return { y, y };
     }
 
-    virtual void update() noexcept override {
-      this->_alphaAtt = gcem::exp(-2200 / (this->settings.tAtt_ms * this->fs));
+    void update() noexcept override {
+      this->_alphaAtt = gcem::exp(-2200 / (this->settings.tAtt_ms * this->_fs));
       this->_slopeRel = this->settings.range_db * signal_t(20)
           / (this->settings.range_db * this->settings.tRel_ms * signal_t(0.001)
-                  * this->fs
+                  * this->_fs
               + 1e-20);
-      this->_nHold = gcem::round(this->settings.tHold_ms * 0.001 * this->fs);
+      this->_nHold = gcem::round(this->settings.tHold_ms * 0.001 * this->_fs);
       this->sensor.update();
     }
 
-    virtual void reset(float fs) noexcept override {
-      this->fs              = fs;
-      _stateAtt             = -100;
-      _stateRel             = -100;
-      this->sensor.tPeak_ms = 1;
+    void reset(signal_t fs) noexcept override {
+      this->_fs            = fs;
+      _stateAtt            = -100;
+      _stateRel            = -100;
+      this->sensor.tRel_ms = 1;
       this->sensor.reset(fs);
       this->update();
     }
@@ -95,7 +95,7 @@ namespace Gate {
         this->state     = State::closed;
         this->_stateRel = target_db;
       }
-      ensureFinite(this->_stateAtt);
+      // ensureFinite(this->_stateAtt);
       auto y_db = this->_alphaAtt * this->_stateAtt
           + (1 - this->_alphaAtt) * this->_stateRel;
       this->_stateAtt = y_db;

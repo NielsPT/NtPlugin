@@ -1,3 +1,5 @@
+#pragma once
+
 /*
  * Copyright (C) 2026 Niels Thøgersen, NTlyd
  *
@@ -24,19 +26,20 @@
  *
  **/
 
-#pragma once
-
 #include "lib/Audio.h"
 #include "lib/Comp.h"
 #include "lib/FirstOrder.h"
 #include "lib/Plugin.h"
 #include "lib/utils.h"
 #include <array>
+#include <cstddef>
 #include <string>
 
-enum Bands { hi, mid, lo, n };
-
-struct ntMultiband3 : public NtFx::NtPlugin {
+struct ntMultiband3 final : public NtFx::Plugin {
+  enum Bands { hi, mid, lo, n };
+  static constexpr std::array<std::string, Bands::n> bandNames = {
+    "High", "Mid", "Low"
+  };
   signal_t xOverLo_hz { 200 };
   signal_t xOverHi_hz { 4000 };
   signal_t ouputGain_db { 0 };
@@ -44,53 +47,51 @@ struct ntMultiband3 : public NtFx::NtPlugin {
   bool linkEnable { false };
   bool feedbackEnable { false };
   bool bypassEnable { false };
-  // bool noise { false };
 
-  std::array<bool, Bands::n> solos   = { false, false, false };
-  std::array<bool, Bands::n> mutesUi = { false, false, false };
-  std::array<bool, Bands::n> mutes   = { false, false, false };
+  std::array<bool, Bands::n> solos        = { false, false, false };
+  std::array<bool, Bands::n> mutesUi      = { false, false, false };
+  std::array<bool, Bands::n> mutes        = { false, false, false };
+  std::array<bool, Bands::n> compDisables = { false, false, false };
 
-  std::array<NtFx::Comp::ScSettings, 3> scSettings;
-  std::array<NtFx::Comp::PeakSideChainLinear, 3> sc;
+  std::array<NtFx::Comp::PeakSideChainLin, Bands::n> sc;
   std::array<signal_t, Bands::n> makeup_db { 0, 0, 0 };
   std::array<signal_t, Bands::n> makeup_lin { 1, 1, 1 };
   std::array<Audio, Bands::n> fbState { 0, 0, 0 };
-  const std::array<std::string, Bands::n> BandNames = { "High", "Mid", "Low" };
-  NtFx::FirstOrder::StereoFilter<NtFx::FirstOrder::Shape::lpf> loFlt;
-  NtFx::FirstOrder::StereoFilter<NtFx::FirstOrder::Shape::hpf> loMidFlt;
-  NtFx::FirstOrder::StereoFilter<NtFx::FirstOrder::Shape::lpf> hiMidFlt;
-  NtFx::FirstOrder::StereoFilter<NtFx::FirstOrder::Shape::hpf> hiFlt;
-  ntMultiband3() : sc { scSettings[0], scSettings[1], scSettings[2] } {
+  NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::lpf> loFlt;
+  NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::hpf> loMidFlt;
+  NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::lpf> hiMidFlt;
+  NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::hpf> hiFlt;
+  ntMultiband3() {
     this->uiSpec.maxColumns = 5;
     this->uiSpec.maxRows    = Bands::n;
 
     for (size_t i = 0; i < Bands::n; i++) {
       this->primaryKnobs.push_back({
-          .p_val  = &this->scSettings[i].thresh_db,
-          .name   = this->BandNames[i] + "_Threshold",
+          .p_val  = &this->sc[i].settings.thresh_db,
+          .name   = bandNames[i] + "_Threshold",
           .suffix = " dB",
           .minVal = -60,
           .maxVal = 0,
       });
       this->primaryKnobs.push_back({
-          .p_val    = &this->scSettings[i].ratio,
-          .name     = this->BandNames[i] + "_Ratio",
+          .p_val    = &this->sc[i].settings.ratio,
+          .name     = bandNames[i] + "_Ratio",
           .suffix   = "",
           .minVal   = 1.0,
           .maxVal   = 20.0,
           .midPoint = 2.0,
       });
       this->primaryKnobs.push_back({
-          .p_val    = &this->scSettings[i].tAtt_ms,
-          .name     = this->BandNames[i] + "_Attack",
+          .p_val    = &this->sc[i].settings.tAtt_ms,
+          .name     = bandNames[i] + "_Attack",
           .suffix   = " ms",
           .minVal   = 0.01,
           .maxVal   = 50.0,
           .midPoint = 5,
       });
       this->primaryKnobs.push_back({
-          .p_val    = &this->scSettings[i].tRel_ms,
-          .name     = this->BandNames[i] + "_Release",
+          .p_val    = &this->sc[i].settings.tRel_ms,
+          .name     = bandNames[i] + "_Release",
           .suffix   = " ms",
           .minVal   = 10.0,
           .maxVal   = 1000.0,
@@ -99,7 +100,7 @@ struct ntMultiband3 : public NtFx::NtPlugin {
       });
       this->primaryKnobs.push_back({
           .p_val  = &this->makeup_db[i],
-          .name   = this->BandNames[i] + "_Makeup",
+          .name   = bandNames[i] + "_Makeup",
           .suffix = " dB",
           .minVal = 0.0,
           .maxVal = 24.0,
@@ -108,7 +109,7 @@ struct ntMultiband3 : public NtFx::NtPlugin {
     this->secondaryKnobs = {
       {
           .p_val    = &this->xOverLo_hz,
-          .name     = "Lo_Xover",
+          .name     = "Lo Xover",
           .suffix   = " Hz",
           .minVal   = 20,
           .maxVal   = 2000,
@@ -116,7 +117,7 @@ struct ntMultiband3 : public NtFx::NtPlugin {
       },
       {
           .p_val    = &this->xOverHi_hz,
-          .name     = "Hi_Xover",
+          .name     = "Hi Xover",
           .suffix   = " Hz",
           .minVal   = 200,
           .maxVal   = 20000,
@@ -134,32 +135,40 @@ struct ntMultiband3 : public NtFx::NtPlugin {
       { &this->linkEnable, "Link" },
       { &this->feedbackEnable, "Feedback" },
       { &this->bypassEnable, "Bypass" },
-      // { &this->noise, "Noise" },
     };
     this->toggleSets = {
       { "Solo", { } },
       { "Mute", { } },
+      { "Comp Off", { } },
     };
     for (size_t i = 0; i < Bands::n; i++) {
       this->toggleSets[0].toggles.push_back({
           .p_val = &this->solos[i],
-          .name  = BandNames[i],
+          .name  = bandNames[i],
       });
       this->toggleSets[1].toggles.push_back({
           .p_val = &this->mutesUi[i],
-          .name  = BandNames[i],
+          .name  = bandNames[i],
+      });
+      this->toggleSets[2].toggles.push_back({
+          .p_val = &this->compDisables[i],
+          .name  = bandNames[i],
       });
     }
     this->meters = {
-      { .name = "IN", .decay_s = 0.75, .addRms = true },
-      { .name = "OUT", .hasScale = true, .decay_s = 0.75, .addRms = true },
+      { .name = "IN", .decay_s = 0.75 /*, .addRms = true */ },
+      { .name       = "OUT",
+          .hasScale = true,
+          .decay_s  = 0.75 /*, .addRms = true */ },
     };
     for (int i = Bands::n - 1; i >= 0; i--) {
-      this->meters.push_back({ .name = this->BandNames[i], .invert = true });
+      this->meters.push_back({
+          .name    = bandNames[i],
+          .dbPrDot = 1,
+          .invert  = true,
+      });
     }
     this->meters[Bands::n - 1 + 2].hasScale = true;
-    this->uiSpec.meterHeight_dots           = 25;
-    for (auto& m : this->meters) { m.minVal_db = -50; }
     this->updateDefaults();
   }
 
@@ -178,6 +187,10 @@ struct ntMultiband3 : public NtFx::NtPlugin {
     }
     std::array<Audio, Bands::n> gr;
     for (size_t i = 0; i < Bands::n; i++) {
+      if (this->compDisables[i]) {
+        gr[i] = 1;
+        continue;
+      }
       gr[i] = this->sc[i].process(xSc[i]);
       if (this->linkEnable) { gr[i] = gr[i].absMin(); }
     }
@@ -188,20 +201,19 @@ struct ntMultiband3 : public NtFx::NtPlugin {
       if (!this->mutes[i]) { yComp += tmp * this->makeup_lin[i]; }
     }
     auto y = yComp * this->ouputGain_lin;
-    this->template updatePeakLevel<0>(x);
-    this->template updatePeakLevel<1>(y);
-    this->template updatePeakLevel<2, true>(gr[Bands::lo]);
-    this->template updatePeakLevel<3, true>(gr[Bands::mid]);
-    this->template updatePeakLevel<4, true>(gr[Bands::hi]);
-    // if (this->noise) { return NtFx::rand() * 0.125; }
+    this->updatePeakLevel(0, x);
+    this->updatePeakLevel(1, y);
+    this->updatePeakLevel(2, gr[Bands::lo]);
+    this->updatePeakLevel(3, gr[Bands::mid]);
+    this->updatePeakLevel(4, gr[Bands::hi]);
     return y;
   }
 
   void update() noexcept override {
-    this->hiFlt.setFc(this->xOverHi_hz);
-    this->hiMidFlt.setFc(this->xOverHi_hz);
-    this->loMidFlt.setFc(this->xOverLo_hz);
-    this->loFlt.setFc(this->xOverLo_hz);
+    this->hiFlt.fc_hz    = this->xOverHi_hz;
+    this->hiMidFlt.fc_hz = this->xOverHi_hz;
+    this->loMidFlt.fc_hz = this->xOverLo_hz;
+    this->loFlt.fc_hz    = this->xOverLo_hz;
     this->hiFlt.update();
     this->hiMidFlt.update();
     this->loMidFlt.update();
@@ -214,16 +226,13 @@ struct ntMultiband3 : public NtFx::NtPlugin {
     this->_updateMutes();
   }
 
-  void reset(float fs) noexcept override {
-    this->fs = fs;
-    this->hiFlt.reset(this->fs);
-    this->hiMidFlt.reset(this->fs);
-    this->loMidFlt.reset(this->fs);
-    this->loFlt.reset(this->fs);
-    for (size_t i = 0; i < Bands::n; i++) { this->sc[i].reset(this->fs); }
-    for (size_t i = 0; i < Bands::n; i++) { this->makeup_db[i] = 0; }
-    for (size_t i = 0; i < Bands::n; i++) { this->makeup_lin[i] = 1; }
-    for (size_t i = 0; i < Bands::n; i++) { this->fbState[i] = 0; }
+  void reset(signal_t fs) noexcept override {
+    this->_fs = fs;
+    this->hiFlt.reset(fs);
+    this->hiMidFlt.reset(fs);
+    this->loMidFlt.reset(fs);
+    this->loFlt.reset(fs);
+    for (size_t i = 0; i < Bands::n; i++) { this->sc[i].reset(fs); }
     this->update();
   }
 

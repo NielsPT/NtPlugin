@@ -23,10 +23,11 @@
 
 #include "lib/Audio.h"
 #include "lib/Component.h"
-#include "lib/RmsSensor.h"
 #include "lib/UiSpec.h"
+#include "lib/utils.h"
 
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -39,12 +40,19 @@ namespace NtFx {
  *
  * @tparam signal_t Basic datatype for audio signal.
  */
-struct NtPlugin : public ComponentBase<Audio> {
-  /**
-   * @brief Array of rms sensors for RMS meter.
-   *
-   */
-  std::array<LongRmsSensor<250, 192>, 2> xRms;
+struct Plugin : public ComponentBase<Audio> {
+  Plugin()                    = default;
+  Plugin(Plugin&&)            = delete;
+  Plugin(Plugin&)             = delete;
+  virtual ~Plugin()           = default;
+  Plugin& operator=(Plugin&)  = delete;
+  Plugin& operator=(Plugin&&) = delete;
+
+  // /**
+  //  * @brief Array of rms sensors for RMS meter.
+  //  *
+  //  */
+  // std::array<LongRmsSensor<1000, 192>, 2> xRms;
 
   /**
    * @brief Peak level to be displayed in the meters.
@@ -56,6 +64,11 @@ struct NtPlugin : public ComponentBase<Audio> {
    * plugin.
    */
   UiSpec uiSpec;
+
+  /**
+   * @brief vector of knob groups to be displayed to the left of primare knobs.
+   */
+  std::vector<KnobGroupSpec> knobGroups;
 
   /**
    * @brief vector of primary knobs. Add your number paramters to this to
@@ -93,8 +106,8 @@ struct NtPlugin : public ComponentBase<Audio> {
    * @brief List of all meters to be displayed in the UI.
    */
   std::vector<MeterSpec> meters = {
-    { .name = "IN", .addRms = true },
-    { .name = "OUT", .hasScale = true, .addRms = true },
+    { .name = "IN" /*, .addRms = true */ },
+    { .name = "OUT", .hasScale = true /*, .addRms = true */ },
   };
 
   /**
@@ -106,7 +119,13 @@ struct NtPlugin : public ComponentBase<Audio> {
    * @brief Updated at base sample rate and can be used in process() for exenal
    * side chain input.
    */
-  signal_t xSc;
+  signal_t xSc { 0 };
+
+  /**
+   * @brief Latency in measured in samples. Reported to the host for latency
+   * compensation.
+   */
+  size_t latency { 0 };
 
   /**
    * @brief Set this to true if you want to force an update of the UI
@@ -119,10 +138,11 @@ struct NtPlugin : public ComponentBase<Audio> {
   bool isInitialized { false };
 
   /**
-   * @brief Latency in measured in samples. Reported to the host for latency
-   * compensation.
+   * @brief If this is true, the plugin is running in mono. This defaults to
+   * false and is set by the wrapper if mono input in detected.
+   *
    */
-  int latency { 0 };
+  bool monoMode { false };
 
   /**
    * @brief Called by the wrapper whenever the tempo changes.
@@ -137,10 +157,20 @@ struct NtPlugin : public ComponentBase<Audio> {
    */
   signal_t* getKnobValuePtr(std::string name) const noexcept {
     for (auto param : this->primaryKnobs) {
-      if (param.name == name) { return param.p_val; }
+      if (spacesToUnderscores(param.name) == name) { return param.p_val; }
     }
     for (auto param : this->secondaryKnobs) {
-      if (param.name == name) { return param.p_val; }
+      if (spacesToUnderscores(param.name) == name) { return param.p_val; }
+    }
+    for (auto& g : this->knobGroups) {
+      for (auto p : g.primaryKnobs) {
+        if (name == mangleName("kg", g.name, p.name)) { return p.p_val; }
+      }
+      // for (auto p : g.secondaryKnobs) {
+      //   if (name == mangleName("kg", g.name, p.name)) {
+      //     return p.p_val;
+      //   }
+      // }
     }
     return nullptr;
   }
@@ -153,7 +183,7 @@ struct NtPlugin : public ComponentBase<Audio> {
    */
   bool* getToggleValuePtr(std::string name) const noexcept {
     for (auto param : this->toggles) {
-      if (param.name == name) { return param.p_val; }
+      if (spacesToUnderscores(param.name) == name) { return param.p_val; }
     }
     return nullptr;
   }
@@ -192,7 +222,15 @@ struct NtPlugin : public ComponentBase<Audio> {
         return;
       }
     }
-    // TODO: isActive field for all param types. INCLUDES fixing editor.
+    for (auto& group : this->knobGroups) {
+      for (auto& param : group.primaryKnobs) {
+        if (mangleName("kg", group.name, param.name) == name) {
+          param.isActive      = val;
+          this->uiNeedsUpdate = true;
+          return;
+        }
+      }
+    }
     // for (auto& param : this->toggles) {
     //   if (param.name == name) {
     //     param.isActive      = false;
@@ -221,6 +259,7 @@ struct NtPlugin : public ComponentBase<Audio> {
     //     return;
     //   }
     // }
+    assert(!bool("Parameter not found."));
   }
 
   void deactivateParameter(std::string name) {
@@ -238,6 +277,12 @@ struct NtPlugin : public ComponentBase<Audio> {
    *
    */
   constexpr void updateDefaults() noexcept {
+    for (auto& g : this->knobGroups) {
+      for (auto& k : g.primaryKnobs) {
+        if (k.p_val) { k._defaultVal = *k.p_val; }
+        if (k.logScale) { k.setLogScale(); }
+      }
+    }
     for (auto& k : this->primaryKnobs) {
       if (k.p_val) { k._defaultVal = *k.p_val; }
       if (k.logScale) { k.setLogScale(); }
@@ -273,10 +318,9 @@ struct NtPlugin : public ComponentBase<Audio> {
    value, the current peak value will be overridden.
    * @return
    */
-  template <size_t idx, bool invert = false>
-  Audio updatePeakLevel(Audio val) noexcept {
-    static_assert(idx < nMetersMax, "Meter index is out of bounds.");
-    if constexpr (invert) {
+  Audio updatePeakLevel(size_t idx, Audio val) noexcept {
+    if (idx >= this->meters.size()) { assert(false); }
+    if (this->meters[idx].invert) {
       if (val < this->peakLevels[idx]) { this->peakLevels[idx] = val; }
     } else {
       if (val > this->peakLevels[idx]) { this->peakLevels[idx] = val; }
@@ -294,22 +338,23 @@ struct NtPlugin : public ComponentBase<Audio> {
     signal_t def = signal_t(0);
     if (idx >= this->meters.size()) { return def; }
     if (this->meters[idx].invert) { def = signal_t(1); }
-    ensureFinite(this->peakLevels[idx]);
+    // ensureFinite(this->peakLevels[idx]);
     auto tmp              = this->peakLevels[idx];
     this->peakLevels[idx] = signal_t(def);
     return tmp;
   }
 
-  /**
-   * @brief Get the RMS level of meter with index idx. RMS level is calculated
-   * from the peak level.
-   *
-   * @param idx Index of meter to get RMS level for.
-   * @return Audio<signal_t> RMS level.
-   */
-  Audio getRms(size_t idx) noexcept {
-    if (idx >= 2) { return signal_t(0); }
-    return this->xRms[idx].getRms();
-  }
+  // /**
+  //  * @brief Get the RMS level of meter with index idx. RMS level is
+  //  calculated
+  //  * from the peak level.
+  //  *
+  //  * @param idx Index of meter to get RMS level for.
+  //  * @return Audio<signal_t> RMS level.
+  //  */
+  // Audio getRms(size_t idx) noexcept {
+  //   if (idx >= 2) { return signal_t(0); }
+  //   return this->xRms[idx].getRms();
+  // }
 };
 }

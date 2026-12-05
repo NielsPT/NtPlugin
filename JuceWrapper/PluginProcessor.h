@@ -18,20 +18,11 @@
  **/
 #pragma once
 
-#define Q(x) #x
-#define QUOTE(x) Q(x)
+#include "lib/Audio.h"
+#include <cstddef>
 
-// TODO: Pass version through to here.
-#if !JUCE_DONT_DECLARE_PROJECTINFO
-namespace ProjectInfo {
-const char* const projectName   = QUOTE(NTFX_PLUGIN);
-const char* const companyName   = "NtFx";
-const char* const versionString = "0.1.0";
-const int versionNumber         = 0x100;
-}
-#endif
-
-#include NTFX_PLUGIN_FILE
+#include "Plugins.h"
+// #include NTFX_PLUGIN_FILE
 
 #include "lib/SampleRateConverter.h"
 #include "lib/UiSpec.h"
@@ -53,9 +44,9 @@ const int versionNumber         = 0x100;
 //==============================================================================
 /**
  */
-struct NtPluginAudioProcessor : public juce::AudioProcessor {
-  NtPluginAudioProcessor();
-  ~NtPluginAudioProcessor() override;
+struct Processor : public juce::AudioProcessor {
+  Processor();
+  ~Processor() override;
   void prepareToPlay(double sampleRate, int samplesPerBlock) override;
   void releaseResources() override;
 
@@ -88,6 +79,13 @@ struct NtPluginAudioProcessor : public juce::AudioProcessor {
   void loadParameter(std::vector<T>& v);
   void loadRadioButtons(std::vector<NtFx::RadioButtonSetSpec>& v);
   void loadToggleSets(std::vector<NtFx::ToggleSetSpec>& v);
+  void loadGroupKnobs(std::vector<NtFx::KnobSpec>& v, std::string groupName);
+
+  template <typename T>
+  void createKnobGroupParameters(std::string groupName,
+      std::vector<T> groupParams,
+      juce::AudioProcessorValueTreeState::ParameterLayout& parameters,
+      int& i);
 
   template <typename t_val, typename t_spec>
   void createParameters(std::vector<t_spec>& vParams,
@@ -97,15 +95,12 @@ struct NtPluginAudioProcessor : public juce::AudioProcessor {
   void updateOversampling(int mode = 0);
   juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-  NtFx::TitleBarSpec titleBarSpec;
-  float fsBase = 48000;
   NTFX_PLUGIN plug;
+  NtFx::TitleBarSpec titleBarSpec;
   NtFx::Src::SampleRateConverter src;
-  juce::AudioProcessorValueTreeState paramLayout;
-  bool monoMode { false };
+  juce::AudioProcessorValueTreeState _paramLayout;
+  signal_t _fsBase = 1;
+  bool paramsAreLoaded { false };
 
-  JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NtPluginAudioProcessor)
+  JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Processor)
 };
-
-#undef Q
-#undef QUOTE

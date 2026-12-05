@@ -16,12 +16,18 @@
  **/
 
 #pragma once
-#include "gcem.hpp"
-#include <climits>
-#include <cmath>
-#include <cstdint>
-#include <limits>
+#include "lib/gcem.h"
+#include "lib/primes.h"
+#include <algorithm>
+#include <cstddef>
+#include <string>
 #include <vector>
+
+#define NTFX_QUOTE(str) #str
+#define NTFX_EXPAND_AND_QUOTE(str) NTFX_QUOTE(str)
+
+#define NTFX_CAT_IMPL(a, b) a##b
+#define NTFX_CAT(a, b) NTFX_CAT_IMPL(a, b)
 
 namespace NtFx {
 
@@ -49,88 +55,48 @@ static inline signal_t invDb(signal_t x) noexcept {
   return gcem::pow(signal_t(10.0), x * signal_t(0.05));
 }
 
-// #define NTFX_OPTIMIZE_ENSURE_FINITE
-
-/**
- * @brief Sets input to 'def' if not a finite number.
- *
- * @tparam signal_t Datatype.
- * @param x Value to validate.
- * @param def Default value to use if 'x' is not valid.
- */
-template <typename signal_t>
-static inline void ensureFinite(
-    signal_t& x, signal_t def = signal_t(0)) noexcept {
-#ifdef NTFX_OPTIMIZE_ENSURE_FINITE
-  signal_t y = def;
-  if (x == x) {
-    if (gcem::abs(x) > std::numeric_limits<signal_t>::max()) { x = y; }
-  } else {
-    x = y;
-  }
-#else
-  if (!std::isfinite(x)) { x = def; }
-#endif
-}
-
 template <typename T>
 static inline std::vector<T> zeros(size_t n) {
   return std::vector<T>(n, 0.0);
 }
 
-/**
- * @brief Saw wave generator.
- *
- * @tparam T Datatype.
- * @param x Input in radians. Same as input for 'sin' function.
- * @return T Output.
- */
-template <typename T>
-static inline T saw(T x) {
-  const T alpha = 2 / GCEM_PI;
+inline std::string spacesToUnderscores(std::string x) {
+  std::string mangledName = x;
+  std::replace(mangledName.begin(), mangledName.end(), ' ', '_');
+  return mangledName;
+}
 
-  T x_ = gcem::fmod(x, T(2.0) * GCEM_PI);
-  x_   = (x_ < 0 ? x_ + 2 * GCEM_PI : x_);
-  T y;
-  if (x_ < 0.5 * GCEM_PI) {
-    y = x_ * alpha;
-  } else if (x_ < 1.5 * GCEM_PI) {
-    y = -x_ * alpha + 2;
-  } else {
-    y = x_ * alpha - 4;
+inline std::string mangleName(
+    std::string paramType, std::string groupName, std::string paramName) {
+  return spacesToUnderscores(paramType + ":" + groupName + ":" + paramName);
+}
+
+template <typename signal_t>
+static inline std::vector<signal_t> logspace(
+    signal_t start, signal_t stop, size_t n, signal_t base = 10) {
+  std::vector<signal_t> y;
+  auto step = (stop - start) / signal_t(n - 1);
+  for (size_t i = 0; i < n; i++) {
+    y.push_back(gcem::pow(base, start + signal_t(i) * step));
   }
   return y;
 }
 
-/**
- * @brief Pseudorandom unsigned long.
- *
- * Marsaglia, George (2003) "Random Number Generators,"Journal of Modern Applied
- * Statistical Methods: Vol. 2 : Iss. 1 , Article 2.
- * DOI: 10.22237/jmasm/1051747320
- *
- * @return unsigned long
- */
-static inline uint64_t _KISS() noexcept {
-  static uint64_t x = 123456789, y = 362436000, z = 521288629, c = 7654321, t;
-  x = 69069 * x + 12345;
-  y ^= y << 13;
-  y ^= y >> 17;
-  y ^= y << 5;
-  t = 698769069ULL * z + c;
-  c = t >> 32;
-  return x + y + (z = t);
+template <typename signal_t>
+constexpr static inline std::vector<signal_t> linspace(
+    signal_t start, signal_t stop, size_t n) {
+  std::vector<signal_t> y;
+  auto step = (stop - start) / signal_t(n - 1);
+  for (size_t i = 0; i < n; i++) { y.push_back(start + signal_t(i) * step); }
+  return y;
 }
 
-/**
- * @brief Returns a pseudorandom number in the range -1:1.
- *
- * @tparam T Datatype to return.
- * @return T Pseudorandom number.
- */
-template <typename T>
-static inline T rand() noexcept {
-  const uint64_t uintMax = std::numeric_limits<uint64_t>::max();
-  return T(_KISS() - (uintMax >> 1)) / T(uintMax) * 2 - 1;
+template <typename signal_t>
+constexpr static inline std::vector<signal_t> primespace(
+    signal_t start, signal_t stop, size_t n) {
+  std::vector<signal_t> y;
+  auto x = linspace(start, stop, n);
+  for (auto& v : x) { y.push_back(signal_t(nextPrime(size_t(v)))); }
+  return y;
 }
 }

@@ -26,41 +26,40 @@
 #include "lib/Transformer.h"
 #include "lib/utils.h"
 
-struct ntTransformer : public NtFx::NtPlugin {
+struct ntTransformer final : public NtFx::Plugin {
   NtFx::Biquad::EqBand bqHpf0;
   NtFx::Transformer transformer;
-  signal_t drive_db  = -10;
-  signal_t drive_lin = 0.3;
-  bool bypass        = false;
+  signal_t drive_db { -10 };
+  signal_t drive_lin { 0.3 };
+  bool bypass { false };
   ntTransformer() {
-    this->primaryKnobs = {
-      { &this->drive_db, "Drive", " dB", -24, 24 },
-    };
-    this->toggles = { { &this->bypass, "Bypass" } };
+    this->primaryKnobs = { { &this->drive_db, "Drive", " dB", -24, 24 } };
+    this->toggles      = { { &this->bypass, "Bypass" } };
+    this->bqHpf0.settings.fc_hz = 40;
+    this->bqHpf0.settings.q     = 1.1;
+    this->bqHpf0.settings.shape = NtFx::Biquad::Shape::hpf;
+    this->updateDefaults();
   }
-  virtual Audio process(Audio x) noexcept override {
-    this->template updatePeakLevel<0>(x);
+  Audio process(Audio x) noexcept override {
+    this->updatePeakLevel(0, x);
     if (this->bypass) {
-      this->template updatePeakLevel<1>(x);
+      this->updatePeakLevel(1, x);
       return x;
     }
     auto xTrans = this->bqHpf0.process(x);
     auto y =
         this->transformer.process(xTrans * this->drive_lin) / this->drive_lin;
-    this->template updatePeakLevel<1>(y);
+    this->updatePeakLevel(1, y);
     return y;
   }
-  virtual void update() noexcept override {
+  void update() noexcept override {
     this->drive_lin = NtFx::invDb(this->drive_db);
     this->transformer.update();
     this->bqHpf0.update();
   }
-  virtual void reset(float fs) noexcept override {
-    this->fs = fs;
+  void reset(signal_t fs) noexcept override {
+    this->_fs = fs;
     this->transformer.reset(fs);
-    this->bqHpf0.settings.fc_hz = 40;
-    this->bqHpf0.settings.q     = 1.1;
-    this->bqHpf0.settings.shape = NtFx::Biquad::Shape::hpf;
     this->bqHpf0.reset(fs);
     this->update();
   }

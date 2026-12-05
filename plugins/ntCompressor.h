@@ -23,20 +23,23 @@
 #include "lib/Audio.h"
 #include "lib/Biquad.h"
 #include "lib/Comp.h"
+#include "lib/Delay.h"
 #include "lib/Plugin.h"
 #include "lib/SoftClip.h"
+#include "lib/Tilt.h"
 #include "lib/utils.h"
+#include <cstddef>
 
-enum scMode { feedForward = 0, feedback, external };
-
-struct ntCompressor : public NtFx::NtPlugin {
+struct ntCompressor final : public NtFx::Plugin {
+  enum scMode { feedForward = 0, feedback, external };
+  NtFx::Delay::Long<10.0> dl;
   NtFx::Comp::ScSettings scSettings;
   NtFx::Comp::PeakSideChainDb peakScDb;
-  NtFx::Comp::PeakSideChainLinear peakScLin;
+  NtFx::Comp::PeakSideChainLin peakScLin;
   NtFx::Comp::RmsSideChainDb rmsScDb;
-  NtFx::Comp::RmsSideChainLinear rmsScLin;
+  NtFx::Comp::RmsSideChainLin rmsScLin;
   NtFx::Biquad::EqBand hpf;
-  NtFx::Biquad::EqBand boost;
+  NtFx::Tilt<> scTilt;
 
   signal_t makeup_db { signal_t(0.0) };
   signal_t mix_percent { signal_t(100.0) };
@@ -50,9 +53,7 @@ struct ntCompressor : public NtFx::NtPlugin {
   signal_t makeup_lin { signal_t(1.0) };
   Audio fbState { signal_t(0.0) };
 
-  ntCompressor()
-      : peakScDb(scSettings), peakScLin(scSettings), rmsScDb(scSettings),
-        rmsScLin(scSettings) {
+  ntCompressor() {
     this->primaryKnobs = {
       {
           .p_val  = &this->scSettings.thresh_db,
@@ -70,18 +71,20 @@ struct ntCompressor : public NtFx::NtPlugin {
           .midPoint = 2.0,
       },
       {
-          .p_val  = &this->scSettings.tAtt_ms,
-          .name   = "Attack",
-          .suffix = " ms",
-          .minVal = 0.1,
-          .maxVal = 50.0,
+          .p_val    = &this->scSettings.tAtt_ms,
+          .name     = "Attack",
+          .suffix   = " ms",
+          .minVal   = 0.1,
+          .maxVal   = 50.0,
+          .midPoint = 10.0,
       },
       {
-          .p_val  = &this->scSettings.tRel_ms,
-          .name   = "Release",
-          .suffix = " ms",
-          .minVal = 10.0,
-          .maxVal = 1000.0,
+          .p_val    = &this->scSettings.tRel_ms,
+          .name     = "Release",
+          .suffix   = " ms",
+          .minVal   = 10.0,
+          .maxVal   = 1000.0,
+          .midPoint = 100.0,
       },
       {
           .p_val  = &this->makeup_db,
@@ -101,26 +104,40 @@ struct ntCompressor : public NtFx::NtPlugin {
           .maxVal = 24.0,
       },
       {
+          .p_val  = &this->dl.t_ms,
+          .name   = "Lookahead",
+          .suffix = " ms",
+          .minVal = 0,
+          .maxVal = 10,
+      },
+      {
+          .p_val  = &this->scSettings.tPeakHold_ms,
+          .name   = "Peak Hold",
+          .suffix = " ms",
+          .minVal = 0,
+          .maxVal = 10,
+      },
+      {
           .p_val  = &this->scSettings.tRms_ms,
-          .name   = "RMS_time",
+          .name   = "RMS Time",
           .suffix = " ms",
           .minVal = 1.0,
-          .maxVal = 250.0,
+          .maxVal = 40.0,
       },
       {
           .p_val    = &this->hpf.settings.fc_hz,
-          .name     = "SC_HPF",
+          .name     = "SC HPF",
           .suffix   = " hz",
           .minVal   = 20.0,
           .maxVal   = 2000.0,
           .midPoint = 200.0,
       },
       {
-          .p_val  = &this->boost.settings.gain_db,
-          .name   = "SC_Boost",
+          .p_val  = &this->scTilt.tilt_db,
+          .name   = "SC Tilt",
           .suffix = " dB",
-          .minVal = 0.0,
-          .maxVal = 24.0,
+          .minVal = -10,
+          .maxVal = 10,
       },
       {
           .p_val  = &this->mix_percent,
@@ -133,8 +150,8 @@ struct ntCompressor : public NtFx::NtPlugin {
 
     this->toggles = {
       { .p_val = &this->scSettings.linkEnable, .name = "Link" },
-      { .p_val = &this->scListenEnable, .name = "SC_Listen" },
-      { .p_val = &this->clip, .name = "Softclip" },
+      { .p_val = &this->scListenEnable, .name = "SC Listen" },
+      { .p_val = &this->clip, .name = "Soft Clip" },
       { .p_val = &this->bypassEnable, .name = "Bypass" },
     };
 
@@ -150,92 +167,99 @@ struct ntCompressor : public NtFx::NtPlugin {
     });
     this->radioButtons.push_back({
         .p_val   = (int*)&this->scMode,
-        .name    = "Side_Chain",
+        .name    = "Side Chain",
         .options = { "Normal", "Feedback", "External" },
     });
 
     this->meters = {
-      { .name = "IN", .addRms = true },
-      { .name = "OUT", .hasScale = true, .addRms = true },
-      { .name = "GR", .invert = true, .hasScale = true },
+      { .name = "IN", .dbPrDot = 4 /*, .addRms = true */ },
+      { .name = "OUT", .dbPrDot = 4, .hasScale = true /*, .addRms = true */ },
+      { .name = "GR", .dbPrDot = 2, .invert = true, .hasScale = true },
     };
-    this->hpf.settings.fc_hz   = 20;
-    this->boost.settings.fc_hz = 3000.0;
-    this->hpf.settings.shape   = NtFx::Biquad::Shape::hpf;
-    this->boost.settings.shape = NtFx::Biquad::Shape::bell;
+    this->hpf.settings.fc_hz = 20;
+    this->hpf.settings.shape = NtFx::Biquad::Shape::hpf;
     this->updateDefaults();
   }
 
   Audio process(Audio x) noexcept override {
-    this->template updatePeakLevel<0>(x);
+    this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
-      this->template updatePeakLevel<1>(x);
+      this->updatePeakLevel(1, x);
       return x;
     }
-    NtFx::ensureFinite(x);
-    NtFx::ensureFinite(this->fbState);
+    // NtFx::ensureFinite(x);
+    // NtFx::ensureFinite(this->fbState);
+    auto yDl   = this->dl.process(x);
     Audio xHpf = x;
     if (this->scMode == scMode::feedback) {
       xHpf = this->fbState;
     } else if (this->scMode == scMode::external) {
       xHpf = this->xSc;
     }
-
-    Audio xBoost = hpf.process(xHpf);
-    Audio xSc    = boost.process(xBoost);
-
+    auto xBoost = this->hpf.process(xHpf);
+    auto xSc    = this->scTilt.process(xBoost);
     Audio gr;
     if (this->linEnable) {
       if (this->rmsEnable) {
-        gr = rmsScLin.process(xSc);
+        gr = this->rmsScLin.process(xSc);
       } else {
-        gr = peakScLin.process(xSc);
+        gr = this->peakScLin.process(xSc);
       }
     } else {
       if (this->rmsEnable) {
-        gr = rmsScDb.process(xSc);
+        gr = this->rmsScDb.process(xSc);
       } else {
-        gr = peakScDb.process(xSc);
+        gr = this->peakScDb.process(xSc);
       }
     }
-    this->template updatePeakLevel<2, true>(gr);
-    NtFx::ensureFinite(gr, signal_t(1.0));
-    Audio yComp   = x * gr;
-    this->fbState = yComp;
+    this->updatePeakLevel(2, gr);
+    // NtFx::ensureFinite(gr, signal_t(1.0));
+    auto xComp    = yDl;
+    auto yComp    = xComp * gr;
+    this->fbState = x * gr;
     auto xClip    = yComp * this->makeup_lin;
     auto xMix     = xClip;
-    if (this->clip) { xMix = NtFx::softClip5thStereo(xClip); }
-    auto y = this->mix_lin * xMix + (1 - this->mix_lin) * x;
-    this->template updatePeakLevel<1>(y);
+    if (this->clip) { xMix = NtFx::Clip::soft5thStereo(xClip); }
+    auto y = this->mix_lin * xMix + (1 - this->mix_lin) * xComp;
+    this->updatePeakLevel(1, y);
     if (this->scListenEnable) { return xSc; }
     return y;
   }
 
   void update() noexcept override {
+    this->peakScDb.settings  = this->scSettings;
+    this->peakScLin.settings = this->scSettings;
+    this->rmsScDb.settings   = this->scSettings;
+    this->rmsScLin.settings  = this->scSettings;
     if (this->rmsEnable) {
-      this->activateParameter("RMS");
+      this->activateParameter("RMS Time");
+      this->deactivateParameter("Peak Hold");
     } else {
-      this->deactivateParameter("RMS");
+      this->deactivateParameter("RMS Time");
+      this->activateParameter("Peak Hold");
     }
     this->hpf.update();
-    this->boost.update();
+    this->scTilt.update();
     this->peakScDb.update();
     this->peakScLin.update();
     this->rmsScDb.update();
     this->rmsScLin.update();
+    this->dl.update();
+    this->latency    = size_t(this->dl._n);
     this->makeup_lin = NtFx::invDb(this->makeup_db);
-    this->mix_lin    = this->mix_percent / 100.0;
+    this->mix_lin    = signal_t(this->mix_percent / 100.0);
   }
 
-  void reset(float fs) noexcept override {
-    this->fs      = fs;
+  void reset(signal_t fs) noexcept override {
+    this->_fs     = fs;
     this->fbState = signal_t(0);
-    this->peakScDb.reset(this->fs);
-    this->peakScLin.reset(this->fs);
-    this->rmsScDb.reset(this->fs);
-    this->rmsScLin.reset(this->fs);
-    this->hpf.reset(this->fs);
-    this->boost.reset(this->fs);
+    this->peakScDb.reset(this->_fs);
+    this->peakScLin.reset(this->_fs);
+    this->rmsScDb.reset(this->_fs);
+    this->rmsScLin.reset(this->_fs);
+    this->hpf.reset(this->_fs);
+    this->scTilt.reset(this->_fs);
+    this->dl.reset(this->_fs);
     this->update();
   }
 };

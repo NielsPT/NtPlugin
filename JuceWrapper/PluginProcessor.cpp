@@ -17,64 +17,71 @@
  * Modified from JUCE template.
  **/
 
-#include "PluginProcessor.h"
-#include "PluginEditor.h"
-#include "juce_audio_basics/juce_audio_basics.h"
-#include "juce_core/system/juce_PlatformDefs.h"
 #include "lib/Audio.h"
 #include "lib/SampleRateConverter.h"
 #include "lib/UiSpec.h"
 
+#include "PluginEditor.h"
+#include "PluginProcessor.h"
+#include "juce_audio_basics/juce_audio_basics.h"
+#include "juce_core/system/juce_PlatformDefs.h"
+#include "utils.h"
 #include <cstddef>
 #include <string>
 #include <type_traits>
 #include <vector>
 
-NtPluginAudioProcessor::NtPluginAudioProcessor()
+Processor::Processor()
     : AudioProcessor(BusesProperties()
               .withInput("Input", juce::AudioChannelSet::stereo(), true)
               .withOutput("Output", juce::AudioChannelSet::stereo(), true)
               .withInput("SideChain", juce::AudioChannelSet::mono(), true)),
-      paramLayout(*this,
-          nullptr,
-          juce::Identifier(JucePlugin_Name),
-          createParameterLayout()),
-      src(plug) { }
+      src(plug), _paramLayout(*this,
+                     nullptr,
+                     juce::Identifier(JucePlugin_Name),
+                     createParameterLayout()) { }
 
-NtPluginAudioProcessor::~NtPluginAudioProcessor() { }
+Processor::~Processor() { }
 
-const juce::String NtPluginAudioProcessor::getName() const {
-  return JucePlugin_Name;
-}
+const juce::String Processor::getName() const { return JucePlugin_Name; }
 
-bool NtPluginAudioProcessor::acceptsMidi() const { return false; }
-bool NtPluginAudioProcessor::producesMidi() const { return false; }
-bool NtPluginAudioProcessor::isMidiEffect() const { return false; }
-double NtPluginAudioProcessor::getTailLengthSeconds() const { return 0.0; }
-int NtPluginAudioProcessor::getNumPrograms() { return 1; }
-int NtPluginAudioProcessor::getCurrentProgram() { return 0; }
-void NtPluginAudioProcessor::setCurrentProgram(int index) { }
-const juce::String NtPluginAudioProcessor::getProgramName(int index) {
-  return "Default";
-}
-void NtPluginAudioProcessor::changeProgramName(
-    int index, const juce::String& newName) { }
+bool Processor::acceptsMidi() const { return false; }
+bool Processor::producesMidi() const { return false; }
+bool Processor::isMidiEffect() const { return false; }
+double Processor::getTailLengthSeconds() const { return 0.0; }
+int Processor::getNumPrograms() { return 1; }
+int Processor::getCurrentProgram() { return 0; }
+void Processor::setCurrentProgram(int) { }
+const juce::String Processor::getProgramName(int) { return "Default"; }
+void Processor::changeProgramName(int, const juce::String&) { }
 
-void NtPluginAudioProcessor::prepareToPlay(
-    double sampleRate, int samplesPerBlock) {
-  if (!this->plug.isInitialized) { return; }
-  if (!sampleRate) { return; }
-  this->fsBase = sampleRate;
+void Processor::prepareToPlay(double sampleRate, int) {
+  if (this->getMainBusNumInputChannels() == 1) {
+    DBG(NTFX_PLUGIN_NAME + ": Running in mono mode.");
+    this->plug.monoMode      = true;
+    this->plug.uiNeedsUpdate = true;
+  }
+  if (sampleRate == 0.0) { return; }
+  if (!this->plug.isInitialized) {
+    DBG(NTFX_PLUGIN_NAME
+        + ": Plugin not initialized. Did you call UpupdateDefaults?");
+    return;
+  }
+  if (!this->paramsAreLoaded) {
+    DBG(NTFX_PLUGIN_NAME + ": Parameters are not loaded.");
+    // return;
+  }
+  if (sampleRate == this->_fsBase) { return; }
+  this->_fsBase = signal_t(sampleRate);
   this->updateOversampling();
-  this->plug.xRms[0].reset(sampleRate);
-  this->plug.xRms[1].reset(sampleRate);
+  // this->plug.xRms[0].reset(this->_fsBase);
+  // this->plug.xRms[1].reset(this->_fsBase);
 }
 
-void NtPluginAudioProcessor::releaseResources() { }
+void Processor::releaseResources() { }
 
 #ifndef JucePlugin_PreferredChannelConfigurations
-bool NtPluginAudioProcessor::isBusesLayoutSupported(
-    const BusesLayout& layouts) const {
+bool Processor::isBusesLayoutSupported(const BusesLayout& layouts) const {
   if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
       && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
     return false;
@@ -84,11 +91,11 @@ bool NtPluginAudioProcessor::isBusesLayoutSupported(
 }
 #endif
 
-void NtPluginAudioProcessor::processBlock(
-    juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages) {
+void Processor::processBlock(
+    juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) {
   juce::ScopedNoDenormals noDenormals;
-  auto totalNumInputChannels  = getTotalNumInputChannels();
-  auto totalNumOutputChannels = getTotalNumOutputChannels();
+  auto totalNumInputChannels  = this->getTotalNumInputChannels();
+  auto totalNumOutputChannels = this->getTotalNumOutputChannels();
   for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i) {
     buffer.clear(i, 0, buffer.getNumSamples());
   }
@@ -102,10 +109,15 @@ void NtPluginAudioProcessor::processBlock(
   }
 
   float* p_r = nullptr;
-  if (buffer.getNumChannels() >= 2) { p_r = buffer.getWritePointer(1); }
-  if (!p_r && !this->monoMode) {
-    this->monoMode           = true;
-    this->plug.uiNeedsUpdate = true;
+  if (!this->plug.monoMode) {
+    if (buffer.getNumChannels() >= 2) { p_r = buffer.getWritePointer(1); }
+    if (!p_r) {
+      DBG(NTFX_PLUGIN_NAME
+          + ": ERROR: Late mono mode change. The number of input channels "
+            "changed while processing audio.");
+      this->plug.monoMode      = true;
+      this->plug.uiNeedsUpdate = true;
+    }
   }
 
   const float* p_xSc = nullptr;
@@ -117,165 +129,196 @@ void NtPluginAudioProcessor::processBlock(
   if (p_posInfo) {
     auto p_tempo = p_posInfo->getBpm();
     if (p_tempo && p_tempo != this->plug.tempo) {
-      this->plug.tempo = *p_tempo;
+      this->plug.tempo = signal_t(*p_tempo);
       this->plug.onTempoChanged();
     }
   }
 
-  this->setLatencySamples(this->plug.latency / this->src.coeffs.osFactor
-      + this->src.coeffs.osFirLenMult - 2);
+  this->setLatencySamples(int(this->plug.latency / this->src.coeffs.osFactor
+      + this->src.coeffs.osFirLenMult - 2));
 
-  for (size_t i = 0; i < buffer.getNumSamples(); i++) {
+  for (int i = 0; i < buffer.getNumSamples(); i++) {
     if (p_xSc) { this->plug.xSc = p_xSc[i]; }
     float l = p_l[i];
     float r = l;
     if (p_r) { r = p_r[i]; }
     NtFx::Stereo<float> x { l, r };
     auto y = this->src.process(x);
-    if (this->plug.meters.size() >= 2) {
-      if (this->plug.meters[0].addRms) { this->plug.xRms[0].process(x); }
-      if (this->plug.meters[1].addRms) { this->plug.xRms[1].process(y); }
-    }
+    // if (this->plug.meters.size() >= 2) {
+    //   if (this->plug.meters[0].addRms) { this->plug.xRms[0].process(x); }
+    //   if (this->plug.meters[1].addRms) { this->plug.xRms[1].process(y); }
+    // }
     p_l[i] = y.l;
     if (p_r) { p_r[i] = y.r; }
   }
 }
 
-bool NtPluginAudioProcessor::hasEditor() const { return true; }
+bool Processor::hasEditor() const { return true; }
 
-juce::AudioProcessorEditor* NtPluginAudioProcessor::createEditor() {
-  return new NtPluginAudioProcessorEditor(*this);
+juce::AudioProcessorEditor* Processor::createEditor() {
+  return new Editor(*this);
 }
 
-void NtPluginAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
-  auto state = this->paramLayout.copyState();
+void Processor::getStateInformation(juce::MemoryBlock& destData) {
+  auto state = this->_paramLayout.copyState();
   std::unique_ptr<juce::XmlElement> xml(state.createXml());
   copyXmlToBinary(*xml, destData);
 }
 
-void NtPluginAudioProcessor::setStateInformation(
-    const void* data, int sizeInBytes) {
+void Processor::setStateInformation(const void* data, int sizeInBytes) {
   std::unique_ptr<juce::XmlElement> xmlState(
       getXmlFromBinary(data, sizeInBytes));
   if (xmlState.get() == nullptr) { return; }
-  if (!xmlState->hasTagName(this->paramLayout.state.getType())) { return; }
-  this->paramLayout.replaceState(juce::ValueTree::fromXml(*xmlState));
+  if (!xmlState->hasTagName(this->_paramLayout.state.getType())) { return; }
+  this->_paramLayout.replaceState(juce::ValueTree::fromXml(*xmlState));
+  for (auto& g : this->plug.knobGroups) {
+    this->loadGroupKnobs(g.primaryKnobs, g.name);
+    // this->loadGroupKnobs(g.secondaryKnobs, g.name);
+  }
   this->loadParameter(this->plug.primaryKnobs);
   this->loadParameter(this->plug.secondaryKnobs);
   this->loadParameter(this->plug.toggles);
   this->loadParameter(this->plug.dropdowns);
   this->loadRadioButtons(this->plug.radioButtons);
   this->loadToggleSets(this->plug.toggleSets);
-  auto par = this->paramLayout.getParameterAsValue("Oversampling");
+  auto par = this->_paramLayout.getParameterAsValue("Oversampling");
   auto val = par.getValue();
   if (val) {
     this->src.mode = NtFx::Src::oversamplingMode((int)val);
-    this->src.reset(this->fsBase);
+    this->src.reset(this->_fsBase);
   }
+  this->paramsAreLoaded = true;
+  this->plug.update();
 }
 
 template <typename T>
-void NtPluginAudioProcessor::loadParameter(std::vector<T>& v) {
+void Processor::loadParameter(std::vector<T>& v) {
   for (auto& p : v) {
     if (!p.p_val) { continue; }
-    auto par = this->paramLayout.getParameterAsValue(p.name);
+    auto par = this->_paramLayout.getParameterAsValue(
+        NtFx::spacesToUnderscores(p.name));
     *p.p_val = par.getValue();
-    DBG("Loaded '" << p.name << "': " << float(*p.p_val));
+    DBG(NTFX_PLUGIN_NAME + ": Loaded '" << p.name << "': " << float(*p.p_val));
   }
 }
 
-void NtPluginAudioProcessor::loadRadioButtons(
-    std::vector<NtFx::RadioButtonSetSpec>& v) {
+void Processor::loadRadioButtons(std::vector<NtFx::RadioButtonSetSpec>& v) {
   for (auto& p : v) {
     int val { 0 };
     for (size_t i = 0; i < p.options.size(); i++) {
-      auto par = this->paramLayout.getParameterAsValue(
-          NtFx::makeTmpToggle(p.name, p.options[i], "radioButton").name);
-      if (par.getValue()) { val = i; }
+      auto par = this->_paramLayout.getParameterAsValue(
+          NtFx::mangleName("rb", p.name, p.options[i]));
+      if (par.getValue()) { val = int(i); }
     }
     *p.p_val = val;
-    DBG("Loaded '" << p.name << "': " << float(*p.p_val));
+    DBG(NTFX_PLUGIN_NAME + ": Loaded '" << p.name << "': " << float(*p.p_val));
   }
 }
 
-void NtPluginAudioProcessor::loadToggleSets(
-    std::vector<NtFx::ToggleSetSpec>& v) {
+void Processor::loadToggleSets(std::vector<NtFx::ToggleSetSpec>& v) {
   for (auto& p : v) {
     for (size_t i = 0; i < p.toggles.size(); i++) {
-      auto mangledName =
-          NtFx::makeTmpToggle(p.name, p.toggles[i].name, "toggleGroup").name;
-      auto par            = this->paramLayout.getParameterAsValue(mangledName);
+      auto mangledName    = NtFx::mangleName("tg", p.name, p.toggles[i].name);
+      auto par            = this->_paramLayout.getParameterAsValue(mangledName);
       *p.toggles[i].p_val = par.getValue();
-      DBG("Loaded '" << mangledName << "': " << float(*p.toggles[i].p_val));
+      DBG(NTFX_PLUGIN_NAME + ": Loaded '"
+          << mangledName << "': " << float(*p.toggles[i].p_val));
     }
   }
 }
 
-void NtPluginAudioProcessor::updateOversampling(int mode) {
+void Processor::loadGroupKnobs(
+    std::vector<NtFx::KnobSpec>& v, std::string groupName) {
+  for (auto& p : v) {
+    auto mangledName = NtFx::mangleName("kg", groupName, p.name);
+    auto par         = this->_paramLayout.getParameterAsValue(mangledName);
+    *p.p_val         = par.getValue();
+    DBG(NTFX_PLUGIN_NAME + ": Loaded '" << mangledName
+                                        << "': " << float(*p.p_val));
+  }
+}
+
+void Processor::updateOversampling(int mode) {
   if (mode) { this->src.mode = NtFx::Src::oversamplingMode(mode); }
-  this->src.reset(this->fsBase);
+  this->src.reset(this->_fsBase);
   this->plug.reset(this->src.coeffs.fsHi);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {
-  DBG("Creating new NtFx plugin editor.");
-  return new NtPluginAudioProcessor();
+  DBG(NTFX_PLUGIN_NAME + ": Creating new NtFx plugin editor for '"
+      << JucePlugin_Name << "'.");
+  return new Processor();
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout
-NtPluginAudioProcessor::createParameterLayout() {
+Processor::createParameterLayout() {
   int i = 1;
   juce::AudioProcessorValueTreeState::ParameterLayout parameters;
+  for (auto& g : this->plug.knobGroups) {
+    this->createKnobGroupParameters(g.name, g.primaryKnobs, parameters, i);
+  }
   this->createParameters<float>(this->plug.primaryKnobs, parameters, i);
   this->createParameters<float>(this->plug.secondaryKnobs, parameters, i);
   this->createParameters<bool>(this->plug.toggles, parameters, i);
   this->createParameters<int>(this->plug.dropdowns, parameters, i);
   this->createParameters<int>(this->titleBarSpec.dropdowns, parameters, i);
-  // TODO: Look at this. Please DRY!
-  // TODO: Store the int for a radiobuttonset as an int instead. Trouble is
-  // there is no attachement type for it, so we need to use/hack
-  // comboboxAttachement.
   std::vector<NtFx::ToggleSpec> vTmpToggles;
-  for (auto& r : this->plug.radioButtons) {
+  for (auto& p : this->plug.radioButtons) {
     vTmpToggles.clear();
-    for (auto& option : r.options) {
-      vTmpToggles.push_back(NtFx::makeTmpToggle(r.name, option, "radioButton"));
+    for (auto& option : p.options) {
+      vTmpToggles.push_back(NtFx::makeTmpToggle("rb", p.name, option));
     }
     this->createParameters<bool>(vTmpToggles, parameters, i);
   }
   for (auto& r : this->plug.toggleSets) {
     vTmpToggles.clear();
     for (auto& t : r.toggles) {
-      vTmpToggles.push_back(NtFx::makeTmpToggle(r.name, t.name, "toggleGroup"));
+      vTmpToggles.push_back(NtFx::makeTmpToggle("tg", r.name, t.name));
     }
     this->createParameters<bool>(vTmpToggles, parameters, i);
   }
-  DBG("Created " + std::to_string(i - 1) + " paramters.");
+  DBG(NTFX_PLUGIN_NAME + ": Created " + std::to_string(i - 1) + " paramters.");
   return parameters;
 }
 
+template <typename T>
+void Processor::createKnobGroupParameters(std::string groupName,
+    std::vector<T> groupParams,
+    juce::AudioProcessorValueTreeState::ParameterLayout& parameters,
+    int& i) {
+  std::vector<NtFx::KnobSpec> vTmpKnobs;
+  for (auto& k : groupParams) {
+    NtFx::KnobSpec _k = k;
+    _k.name           = NtFx::mangleName("kg", groupName, k.name);
+    vTmpKnobs.push_back(_k);
+  }
+  this->createParameters<float>(vTmpKnobs, parameters, i);
+}
+
 template <typename t_val, typename t_spec>
-void NtPluginAudioProcessor::createParameters(std::vector<t_spec>& vParams,
+void Processor::createParameters(std::vector<t_spec>& vParams,
     juce::AudioProcessorValueTreeState::ParameterLayout& paramLayout,
     int& i) {
   for (auto p : vParams) {
-    juce::ParameterID id(p.name, i++);
+    if (p.name == "") { continue; }
+    std::string mangledName = NtFx::spacesToUnderscores(p.name);
+    juce::ParameterID id(mangledName, i++);
     if constexpr (std::is_same_v<t_val, int>) {
       juce::StringArray options;
       for (const auto& option : p.options) {
         options.add(juce::String(option));
       }
       paramLayout.add(std::make_unique<juce::AudioParameterChoice>(
-          id, p.name, options, p._defaultVal));
+          id, mangledName, options, p._defaultVal));
     }
     if constexpr (std::is_same_v<t_val, bool>) {
       paramLayout.add(std::make_unique<juce::AudioParameterBool>(
-          id, p.name, p._defaultVal));
+          id, mangledName, p._defaultVal));
     }
     if constexpr (std::is_floating_point_v<t_val>) {
       paramLayout.add(std::make_unique<juce::AudioParameterFloat>(
-          id, p.name, p.minVal, p.maxVal, p._defaultVal));
+          id, mangledName, p.minVal, p.maxVal, p._defaultVal));
     }
-    DBG("Created parameter '" << p.name << "'.");
+    DBG(NTFX_PLUGIN_NAME + ": Created parameter '" << mangledName << "'.");
   }
 }
