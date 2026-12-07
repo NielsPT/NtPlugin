@@ -491,5 +491,5 @@ typedef double signal_t;
 #else
 typedef float signal_t;
 #endif
-using Audio = NtFx::Stereo<signal_t>;
+using stereo_t = NtFx::Stereo<signal_t>;
 #define NTFX_PI signal_t(GCEM_PI)

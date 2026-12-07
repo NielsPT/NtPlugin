@@ -33,7 +33,7 @@
 
 namespace NtFx {
 template <size_t nStages = 8>
-struct Tilt : public ComponentBase<Audio> {
+struct Tilt : public ComponentBase<stereo_t> {
   std::array<NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::lpfZero>,
       nStages>
       filters;
@@ -62,7 +62,7 @@ struct Tilt : public ComponentBase<Audio> {
     }
     return corr_lin;
   }
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     auto tmp = x;
     for (size_t i = 0; i < nStages; i++) {
       auto yLpf = filters[i].process(tmp);

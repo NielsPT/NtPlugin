@@ -73,7 +73,7 @@ struct ntSoftClip final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
@@ -83,7 +83,7 @@ struct ntSoftClip final : public NtFx::Plugin {
     auto yPreemph =
         yTilt + this->preemphLpf.process(yTilt) * this->_preemphGain_lin;
     auto xClip = yPreemph;
-    Audio yClip { 0 };
+    stereo_t yClip { 0 };
     switch (this->mode) {
     case Mode::thirdAntialias:
       yClip = this->clipA3.process(xClip);
@@ -108,7 +108,7 @@ struct ntSoftClip final : public NtFx::Plugin {
       break;
     }
     auto yDeemph = this->deemphHpf.process(yClip);
-    Audio y      = this->postTilt.process(yDeemph) * this->trim_lin;
+    stereo_t y   = this->postTilt.process(yDeemph) * this->trim_lin;
     if (this->lpfEnable) { y = this->lpf.process(y); }
     this->updatePeakLevel(1, y);
     return y;

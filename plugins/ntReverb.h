@@ -101,7 +101,7 @@ struct ntReverb final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);

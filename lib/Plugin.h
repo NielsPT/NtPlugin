@@ -40,7 +40,7 @@ namespace NtFx {
  *
  * @tparam signal_t Basic datatype for audio signal.
  */
-struct Plugin : public ComponentBase<Audio> {
+struct Plugin : public ComponentBase<stereo_t> {
   Plugin()                    = default;
   Plugin(Plugin&&)            = delete;
   Plugin(Plugin&)             = delete;
@@ -57,7 +57,7 @@ struct Plugin : public ComponentBase<Audio> {
   /**
    * @brief Peak level to be displayed in the meters.
    */
-  std::array<Audio, nMetersMax> peakLevels;
+  std::array<stereo_t, nMetersMax> peakLevels;
 
   /**
    * @brief Specification for UI. Modify this to change the look of your
@@ -318,7 +318,7 @@ struct Plugin : public ComponentBase<Audio> {
    value, the current peak value will be overridden.
    * @return
    */
-  Audio updatePeakLevel(size_t idx, Audio val) noexcept {
+  stereo_t updatePeakLevel(size_t idx, stereo_t val) noexcept {
     if (idx >= this->meters.size()) { assert(false); }
     if (this->meters[idx].invert) {
       if (val < this->peakLevels[idx]) { this->peakLevels[idx] = val; }
@@ -334,7 +334,7 @@ struct Plugin : public ComponentBase<Audio> {
    * @param idx
    * @return Audio<signal_t> Highest signal level since last call.
    */
-  Audio getAndResetPeakLevel(size_t idx) noexcept {
+  stereo_t getAndResetPeakLevel(size_t idx) noexcept {
     signal_t def = signal_t(0);
     if (idx >= this->meters.size()) { return def; }
     if (this->meters[idx].invert) { def = signal_t(1); }

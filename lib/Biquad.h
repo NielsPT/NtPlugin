@@ -144,7 +144,7 @@ namespace Biquad {
     std::array<audio_t, 2> y { 0, 0 };
   };
 
-  template <size_t nStages = 1, class audio_t = Audio>
+  template <size_t nStages = 1, class audio_t = stereo_t>
   struct CascadeState {
     std::array<audio_t, 2> _xn { 0, 0 };
     std::array<audio_t, 2 * nStages> _yn { 0, 0 };
@@ -384,7 +384,7 @@ namespace Biquad {
     return coeffs;
   }
 
-  template <int nStages = 1, class audio_t = Audio>
+  template <int nStages = 1, class audio_t = stereo_t>
   static inline audio_t processCascade(audio_t x,
       CascadeState<nStages>& r_state,
       CascadeCoeffs<nStages>& r_coeffs) {
@@ -432,7 +432,7 @@ namespace Biquad {
     }
   };
 
-  template <int nStages, class audio_t = Audio>
+  template <int nStages, class audio_t = stereo_t>
   struct Cascade final : public ComponentBase<audio_t> {
     std::array<Settings, nStages> settings;
     CascadeCoeffs<nStages> coeffs;
@@ -512,30 +512,32 @@ namespace Biquad {
     }
   };
 
-  using ButterLpfSecond   = FilterBase<2, Shape::lpf, ButterworthTable, Audio>;
-  using ButterLpfThird    = FilterBase<3, Shape::lpf, ButterworthTable, Audio>;
-  using ButterLpfFourth   = FilterBase<4, Shape::lpf, ButterworthTable, Audio>;
-  using ButterLpfFifth    = FilterBase<5, Shape::lpf, ButterworthTable, Audio>;
-  using ButterLpfSixth    = FilterBase<6, Shape::lpf, ButterworthTable, Audio>;
-  using ButterLpfSeventh  = FilterBase<7, Shape::lpf, ButterworthTable, Audio>;
-  using ButterLpfEighth   = FilterBase<8, Shape::lpf, ButterworthTable, Audio>;
-  using ButterHpfSecond   = FilterBase<2, Shape::hpf, ButterworthTable, Audio>;
-  using ButterHpfThird    = FilterBase<3, Shape::hpf, ButterworthTable, Audio>;
-  using ButterHpfFourth   = FilterBase<4, Shape::hpf, ButterworthTable, Audio>;
-  using ButterHpfFifth    = FilterBase<5, Shape::hpf, ButterworthTable, Audio>;
-  using ButterHpfSixth    = FilterBase<6, Shape::hpf, ButterworthTable, Audio>;
-  using ButterHpfSeventh  = FilterBase<7, Shape::hpf, ButterworthTable, Audio>;
-  using ButterHpfEighth   = FilterBase<8, Shape::hpf, ButterworthTable, Audio>;
-  using LinkwitzLpfSecond = FilterBase<2, Shape::lpf, LinkwitzTable, Audio>;
-  using LinkwitzLpfFourth = FilterBase<4, Shape::lpf, LinkwitzTable, Audio>;
-  using LinkwitzLpfSixth  = FilterBase<6, Shape::lpf, LinkwitzTable, Audio>;
-  using LinkwitzLpfEighth = FilterBase<8, Shape::lpf, LinkwitzTable, Audio>;
-  using LinkwitzHpfSecond = FilterBase<2, Shape::hpf, LinkwitzTable, Audio>;
-  using LinkwitzHpfFourth = FilterBase<4, Shape::hpf, LinkwitzTable, Audio>;
-  using LinkwitzHpfSixth  = FilterBase<6, Shape::hpf, LinkwitzTable, Audio>;
-  using LinkwitzHpfEighth = FilterBase<8, Shape::hpf, LinkwitzTable, Audio>;
+  using ButterLpfSecond = FilterBase<2, Shape::lpf, ButterworthTable, stereo_t>;
+  using ButterLpfThird  = FilterBase<3, Shape::lpf, ButterworthTable, stereo_t>;
+  using ButterLpfFourth = FilterBase<4, Shape::lpf, ButterworthTable, stereo_t>;
+  using ButterLpfFifth  = FilterBase<5, Shape::lpf, ButterworthTable, stereo_t>;
+  using ButterLpfSixth  = FilterBase<6, Shape::lpf, ButterworthTable, stereo_t>;
+  using ButterLpfSeventh =
+      FilterBase<7, Shape::lpf, ButterworthTable, stereo_t>;
+  using ButterLpfEighth = FilterBase<8, Shape::lpf, ButterworthTable, stereo_t>;
+  using ButterHpfSecond = FilterBase<2, Shape::hpf, ButterworthTable, stereo_t>;
+  using ButterHpfThird  = FilterBase<3, Shape::hpf, ButterworthTable, stereo_t>;
+  using ButterHpfFourth = FilterBase<4, Shape::hpf, ButterworthTable, stereo_t>;
+  using ButterHpfFifth  = FilterBase<5, Shape::hpf, ButterworthTable, stereo_t>;
+  using ButterHpfSixth  = FilterBase<6, Shape::hpf, ButterworthTable, stereo_t>;
+  using ButterHpfSeventh =
+      FilterBase<7, Shape::hpf, ButterworthTable, stereo_t>;
+  using ButterHpfEighth = FilterBase<8, Shape::hpf, ButterworthTable, stereo_t>;
+  using LinkwitzLpfSecond = FilterBase<2, Shape::lpf, LinkwitzTable, stereo_t>;
+  using LinkwitzLpfFourth = FilterBase<4, Shape::lpf, LinkwitzTable, stereo_t>;
+  using LinkwitzLpfSixth  = FilterBase<6, Shape::lpf, LinkwitzTable, stereo_t>;
+  using LinkwitzLpfEighth = FilterBase<8, Shape::lpf, LinkwitzTable, stereo_t>;
+  using LinkwitzHpfSecond = FilterBase<2, Shape::hpf, LinkwitzTable, stereo_t>;
+  using LinkwitzHpfFourth = FilterBase<4, Shape::hpf, LinkwitzTable, stereo_t>;
+  using LinkwitzHpfSixth  = FilterBase<6, Shape::hpf, LinkwitzTable, stereo_t>;
+  using LinkwitzHpfEighth = FilterBase<8, Shape::hpf, LinkwitzTable, stereo_t>;
 
   // using EqBand6 = Filter6<Stereo<signal_t>>;
-  using EqBand = Filter<Stereo<signal_t>>;
+  using EqBand = Filter<stereo_t>;
 }
 }

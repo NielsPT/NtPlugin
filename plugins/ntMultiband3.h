@@ -56,7 +56,7 @@ struct ntMultiband3 final : public NtFx::Plugin {
   std::array<NtFx::Comp::PeakSideChainLin, Bands::n> sc;
   std::array<signal_t, Bands::n> makeup_db { 0, 0, 0 };
   std::array<signal_t, Bands::n> makeup_lin { 1, 1, 1 };
-  std::array<Audio, Bands::n> fbState { 0, 0, 0 };
+  std::array<stereo_t, Bands::n> fbState { 0, 0, 0 };
   NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::lpf> loFlt;
   NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::hpf> loMidFlt;
   NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::lpf> hiMidFlt;
@@ -172,20 +172,20 @@ struct ntMultiband3 final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     if (this->bypassEnable) { return x; }
-    std::array<Audio, 3> xComp;
+    std::array<stereo_t, 3> xComp;
     xComp[Bands::hi]  = this->hiFlt.process(x);
     auto xLoMidFlt    = this->hiMidFlt.process(x);
     xComp[Bands::mid] = this->loMidFlt.process(xLoMidFlt);
     xComp[Bands::lo]  = this->loFlt.process(x);
-    std::array<Audio, 3> xSc;
+    std::array<stereo_t, 3> xSc;
     if (this->feedbackEnable) {
       for (size_t i = 0; i < Bands::n; i++) { xSc[i] = this->fbState[i]; }
     } else {
       for (size_t i = 0; i < Bands::n; i++) { xSc[i] = xComp[i]; }
     }
-    std::array<Audio, Bands::n> gr;
+    std::array<stereo_t, Bands::n> gr;
     for (size_t i = 0; i < Bands::n; i++) {
       if (this->compDisables[i]) {
         gr[i] = 1;
@@ -194,7 +194,7 @@ struct ntMultiband3 final : public NtFx::Plugin {
       gr[i] = this->sc[i].process(xSc[i]);
       if (this->linkEnable) { gr[i] = gr[i].absMin(); }
     }
-    Audio yComp;
+    stereo_t yComp;
     for (size_t i = 0; i < Bands::n; i++) {
       auto tmp         = xComp[i] * gr[i];
       this->fbState[i] = tmp;

@@ -72,12 +72,12 @@ namespace Src {
     /**
      * @brief Delay line for interpolation filter (at base sample rate).
      */
-    std::array<Audio, nDelayLine * 2> dlInterpolation;
+    std::array<stereo_t, nDelayLine * 2> dlInterpolation;
     /**
      * @brief Delay line for antialiasing (stores processed samples at high
      * sample rate).
      */
-    std::array<Audio, nDelayLine * 2> dlAntialiasing;
+    std::array<stereo_t, nDelayLine * 2> dlAntialiasing;
   };
   /**
    * @brief Coefficients structure for sample rate converter
@@ -152,7 +152,7 @@ namespace Src {
      * @param x Input audio samples
      * @return Processed audio samples
      */
-    Audio process(Audio x) {
+    stereo_t process(stereo_t x) {
       ensureFinite(x);
       if (this->coeffs.disable) {
         auto y = this->plug.process(x);
@@ -164,7 +164,7 @@ namespace Src {
       if (++this->state.iStoreIn >= nDelayLine) { this->state.iStoreIn = 0; }
       auto iReadIn = this->state.iStoreIn + nDelayLine;
       for (size_t i = 0; i < this->coeffs.osFactor; i++) {
-        Audio accum;
+        stereo_t accum;
         for (size_t j = 0; j < this->coeffs.osFirLenMult; j++) {
           accum += this->coeffs.b[j * this->coeffs.osFactor + i]
               * this->state.dlInterpolation[iReadIn - j];
@@ -179,7 +179,7 @@ namespace Src {
       }
       auto iReadOut = this->state.iStoreOut + nDelayLine
           - this->coeffs.osFactor * this->coeffs.osFirLenMult;
-      Audio accum;
+      stereo_t accum;
       for (size_t i = 0; i < this->coeffs.osFactor * this->coeffs.osFirLenMult;
           i++) {
         accum += this->coeffs.b[i] * this->state.dlAntialiasing[iReadOut + i];

@@ -176,7 +176,7 @@ struct ntGate final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     auto xDl = dl.process(x);
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {

@@ -49,7 +49,7 @@ namespace Delay {
    * The delay time is controlled via the `t_ms` parameter and updated via the
    * `update()` method. Processing is performed in the `process()` method.
    */
-  template <double dlLen_ms, typename T = Audio>
+  template <double dlLen_ms, typename T = stereo_t>
   struct Short final : public ComponentBase<T> {
     constexpr const static int nDl = dlLen_ms * 192
         * 8; /**< Total samples in delay line (192 kHz * 8x oversampling) */
@@ -125,7 +125,7 @@ namespace Delay {
    * constant).
    * @tparam T Sample type (Audio for stereo, or scalar for mono).
    */
-  template <double dlLen_ms, typename T = Audio>
+  template <double dlLen_ms, typename T = stereo_t>
   struct Long final : public ComponentBase<T> {
     int _nDl {
       1
@@ -190,7 +190,7 @@ namespace Delay {
    * constant).
    * @tparam T Sample type (Audio for stereo, or scalar for mono).
    */
-  template <double dlLen_ms, size_t nTaps, typename audio_t = Audio>
+  template <double dlLen_ms, size_t nTaps, typename audio_t = stereo_t>
   struct LongMultiTap final : public ComponentBase<audio_t> {
     std::vector<audio_t> _dl; /**< Dynamic circular buffer for delay samples */
     std::array<signal_t, nTaps> t_ms; /**< Desired delay time in milliseconds */
@@ -274,7 +274,7 @@ namespace Delay {
    * @tparam dlLen_ms Maximum delay length in milliseconds
    * @tparam T Sample type (Audio or scalar)
    */
-  template <double dlLen_ms, typename T = Audio>
+  template <double dlLen_ms, typename T = stereo_t>
   struct ShortGlided final : public ComponentBase<T> {
     constexpr const static int _nDl =
         dlLen_ms * 192 * 8; /**< Total samples in delay line */
@@ -321,7 +321,7 @@ namespace Delay {
    * @tparam dlLen_ms Maximum delay length in milliseconds
    * @tparam T Sample type (Audio or scalar)
    */
-  template <double dlLen_ms, typename T = Audio>
+  template <double dlLen_ms, typename T = stereo_t>
   struct LongGlided final : public ComponentBase<T> {
     std::vector<T> dl;    /**< Dynamic circular buffer */
     ExpGlider t_ms { 0 }; /**< Smoothed delay time parameter in milliseconds */
@@ -375,7 +375,7 @@ namespace Delay {
    * @tparam T Sample type (typically signal_t for high precision)
    * @tparam nCoeffs Number of interpolation coefficients (default 4 for cubic)
    */
-  template <int nDl, typename T = Audio, int nCoeffs = 4>
+  template <int nDl, typename T = stereo_t, int nCoeffs = 4>
   struct ShortFract final : public ComponentBase<T> {
     std::array<T, nCoeffs> coeffs; /**< Lagrange interpolation coefficients */
     std::array<T, nDl * 2>
@@ -485,7 +485,7 @@ namespace Delay {
    * - `depth_p`: Modulation depth as a percentage of maximum delay
    * - `phaseMod_deg`: Phase offset between left and right channels (degrees)
    */
-  struct Mod final : public ComponentBase<Audio> {
+  struct Mod final : public ComponentBase<stereo_t> {
     constexpr static const signal_t minRate_hz =
         0.1; /**< Minimum LFO frequency (Hz) */
     constexpr static const int tModDlMax_ms =
@@ -516,7 +516,7 @@ namespace Delay {
      * @param x Stereo input (Audio with .l and .r members)
      * @return Modulated delayed stereo output
      */
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       this->_tDelayMod_s.process();
       this->_phaseMod_rad.process();
       this->fMod_hz.process();

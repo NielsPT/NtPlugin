@@ -42,7 +42,7 @@ namespace FirstOrder {
    * @tparam signal_t Audio datatype.
    * @tparam shape Type of filter.
    */
-  template <Shape shape, class audio_t = Audio>
+  template <Shape shape, class audio_t = stereo_t>
   struct Filter : public ComponentBase<audio_t> {
     signal_t fc_hz { 1000 };
     signal_t _a { 0 };
@@ -84,12 +84,12 @@ namespace FirstOrder {
   };
 
   template <class audio_t>
-  struct LoShelf : public ComponentBase<Audio> {
+  struct LoShelf : public ComponentBase<stereo_t> {
     Filter<Shape::lpf> _filter;
     signal_t gain_db { 0 };
     signal_t fc_hz { 200 };
     signal_t _gain_lin { 0 };
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       return this->_filter.process(x) * this->_gain_lin + x;
     }
     void update() noexcept override {
@@ -106,12 +106,12 @@ namespace FirstOrder {
   };
 
   template <class audio_t>
-  struct HiShelf : public ComponentBase<Audio> {
+  struct HiShelf : public ComponentBase<stereo_t> {
     Filter<Shape::hpf> _filter;
     signal_t gain_db { 0 };
     signal_t fc_hz { 10000 };
     signal_t _gain_lin { 0 };
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       return this->_filter.process(x) * this->_gain_lin + x;
     }
     void update() noexcept override {

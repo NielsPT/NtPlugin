@@ -61,9 +61,9 @@ struct ntGenerator final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     this->updatePeakLevel(0, x);
-    Audio yGen = { 0, 0 };
+    stereo_t yGen = { 0, 0 };
     switch (this->mode) {
     case Mode::sin:
       yGen = this->sin.process(x);

@@ -32,7 +32,7 @@ struct DryMix {
   signal_t _dryMix_lin { 0 };
   signal_t _wetMix_lin { 1 };
 
-  Audio process(Audio wet, Audio dry) noexcept {
+  stereo_t process(stereo_t wet, stereo_t dry) noexcept {
     return wet * this->_wetMix_lin + dry * this->_dryMix_lin;
   }
 

@@ -40,7 +40,7 @@ namespace DynamicFilter {
    *
    * @tparam signal_t
    */
-  template <class audio_t = Audio>
+  template <class audio_t = stereo_t>
   struct ShelfBase : public ComponentBase<audio_t> {
     // Biquad::EqBand6 _flt;
     Biquad::Coeffs6 coeffs;
@@ -75,7 +75,7 @@ namespace DynamicFilter {
     virtual void calcCoeffsProcess() noexcept = 0;
   };
 
-  template <class audio_t = Audio>
+  template <class audio_t = stereo_t>
   struct ShelfFixedPoles : public ShelfBase<audio_t> {
     void calcCoeffsUpdate() noexcept override {
       this->coeffs.a[0] = this->_alphaSquared + this->_beta1 + 4;
@@ -92,7 +92,7 @@ namespace DynamicFilter {
     }
   };
 
-  template <class audio_t = Audio>
+  template <class audio_t = stereo_t>
   struct ShelfFixedZeros : public ShelfBase<audio_t> {
     void calcCoeffsUpdate() noexcept override {
       this->coeffs.b[0] = this->_alphaSquared + this->_beta2 + 4;

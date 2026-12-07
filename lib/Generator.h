@@ -106,13 +106,13 @@ namespace Generator {
     return T(KISS() - (uintMax >> 1)) / T(uintMax) * 2 - 1;
   }
 
-  struct WhiteNoise final : public ComponentBase<Audio> {
-    Audio process(Audio x = 0) noexcept override {
+  struct WhiteNoise final : public ComponentBase<stereo_t> {
+    stereo_t process(stereo_t x = 0) noexcept override {
       return { rand<signal_t>(), rand<signal_t>() };
     }
   };
 
-  struct FilteredWhiteNoise : public ComponentBase<Audio> {
+  struct FilteredWhiteNoise : public ComponentBase<stereo_t> {
     FirstOrder::Filter<FirstOrder::Shape::lpfZero> lpf;
     FirstOrder::Filter<FirstOrder::Shape::hpf> hpf;
     FilteredWhiteNoise() {
@@ -124,7 +124,7 @@ namespace Generator {
     virtual ~FilteredWhiteNoise()                            = default;
     FilteredWhiteNoise& operator=(FilteredWhiteNoise const&) = default;
     FilteredWhiteNoise& operator=(FilteredWhiteNoise&&)      = default;
-    Audio process(Audio x = 0) noexcept override {
+    stereo_t process(stereo_t x = 0) noexcept override {
       return this->lpf.process(
           this->hpf.process({ rand<signal_t>(), rand<signal_t>() }));
     }
@@ -138,18 +138,18 @@ namespace Generator {
     }
   };
 
-  struct PinkNoise final : public ComponentBase<Audio> {
+  struct PinkNoise final : public ComponentBase<stereo_t> {
     Tilt<> tilt;
     Clip::Hard clip;
     PinkNoise() { this->tilt.tilt_db = -10; }
-    Audio process(Audio x = 0) noexcept override {
+    stereo_t process(stereo_t x = 0) noexcept override {
       return clip.process(tilt.process({ rand<signal_t>(), rand<signal_t>() }));
     }
     void update() noexcept override { this->tilt.update(); }
     void reset(signal_t fs) noexcept override { this->tilt.reset(fs); }
   };
 
-  struct FilteredPinkNoise final : public ComponentBase<Audio> {
+  struct FilteredPinkNoise final : public ComponentBase<stereo_t> {
     Tilt<> tilt;
     FirstOrder::Filter<FirstOrder::Shape::lpfZero> lpf;
     FirstOrder::Filter<FirstOrder::Shape::hpf> hpf;
@@ -158,7 +158,7 @@ namespace Generator {
       this->hpf.fc_hz    = 20;
       this->tilt.tilt_db = -10;
     }
-    Audio process(Audio x = 0) noexcept override {
+    stereo_t process(stereo_t x = 0) noexcept override {
       return this->lpf.process(this->hpf.process(
           this->tilt.process({ rand<signal_t>(), rand<signal_t>() })));
     }
@@ -174,13 +174,13 @@ namespace Generator {
     }
   };
 
-  struct Sin final : public ComponentBase<Audio> {
+  struct Sin final : public ComponentBase<stereo_t> {
     signal_t f_hz { 1e3 };
     signal_t ph_rad { 0 };
     size_t _i { 0 };
     size_t _n { 1 };
     signal_t _w { 0 };
-    Audio process(Audio x = 0) noexcept override {
+    stereo_t process(stereo_t x = 0) noexcept override {
       auto w = this->_w * signal_t(this->_i++) + this->ph_rad;
       return gcem::sin(w);
     }
@@ -194,12 +194,12 @@ namespace Generator {
     }
   };
 
-  struct Saw final : public ComponentBase<Audio> {
+  struct Saw final : public ComponentBase<stereo_t> {
     signal_t f_hz { 1e3 };
     signal_t ph_rad { 0 };
     size_t _i { 0 };
     signal_t _w { 0 };
-    Audio process(Audio) noexcept override {
+    stereo_t process(stereo_t) noexcept override {
       auto w = this->_w * signal_t(this->_i++) + this->ph_rad;
       return saw(w);
     }
@@ -212,12 +212,12 @@ namespace Generator {
     }
   };
 
-  struct Square final : public ComponentBase<Audio> {
+  struct Square final : public ComponentBase<stereo_t> {
     signal_t f_hz { 1e3 };
     signal_t ph_rad { 0 };
     size_t _i { 0 };
     signal_t _w { 0 };
-    Audio process(Audio) noexcept override {
+    stereo_t process(stereo_t) noexcept override {
       auto w = this->_w * signal_t(this->_i++) + this->ph_rad;
       return square(w);
     }

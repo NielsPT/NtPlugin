@@ -31,7 +31,7 @@ constexpr double tWetDlMax_ms = 100;
 
 struct ntChorus final : public NtFx::Plugin {
   NtFx::Delay::Mod dlMod;
-  NtFx::Delay::ShortGlided<tWetDlMax_ms, Audio> dlWet;
+  NtFx::Delay::ShortGlided<tWetDlMax_ms, stereo_t> dlWet;
   NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::hpf> hpf;
   NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::lpf> lpf;
   NtFx::DryMix mix;
@@ -58,18 +58,18 @@ struct ntChorus final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
       return x;
     }
 
-    Audio xDlWet = this->dlMod.process(x);
-    Audio xFlt   = this->dlWet.process(xDlWet);
-    Audio yHpf   = this->hpf.process(xFlt);
-    Audio xMix   = this->lpf.process(yHpf);
-    Audio y      = this->mix.process(xMix, x);
+    stereo_t xDlWet = this->dlMod.process(x);
+    stereo_t xFlt   = this->dlWet.process(xDlWet);
+    stereo_t yHpf   = this->hpf.process(xFlt);
+    stereo_t xMix   = this->lpf.process(yHpf);
+    stereo_t y      = this->mix.process(xMix, x);
     this->updatePeakLevel(1, y);
     return y;
   }

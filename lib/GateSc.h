@@ -37,7 +37,7 @@ namespace Gate {
 
   enum State { open, hold, release, closed };
 
-  struct Sc : public ComponentBase<Audio> {
+  struct Sc : public ComponentBase<stereo_t> {
     PeakSensorMono sensor;
     ScSettings settings;
     State state;
@@ -48,7 +48,7 @@ namespace Gate {
     int _nHold { 0 };
     int _holdCount { 0 };
 
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       auto xSc = x.absMax();
       auto y   = this->gateSc_db(xSc);
       return { y, y };

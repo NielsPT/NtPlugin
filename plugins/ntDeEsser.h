@@ -118,7 +118,7 @@ struct ntDeEsser final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     auto yDl = this->dl.process(x);
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
@@ -126,12 +126,12 @@ struct ntDeEsser final : public NtFx::Plugin {
       return x;
     }
 
-    Audio yScFlt, gr, y;
+    stereo_t yScFlt, gr, y;
     yScFlt = this->scBpf.process(x);
     gr     = sc.process(yScFlt);
     switch (this->mode) {
     case Mode::bell:
-      y = yDl - this->bpf.process(yDl) * (Audio(1) - gr);
+      y = yDl - this->bpf.process(yDl) * (stereo_t(1) - gr);
       break;
     case Mode::shelf:
       this->shelf.gain_lin = gr.absMin();

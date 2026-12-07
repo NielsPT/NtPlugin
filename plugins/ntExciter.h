@@ -52,7 +52,7 @@ struct ntExciter final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
@@ -62,7 +62,7 @@ struct ntExciter final : public NtFx::Plugin {
     auto yClip = this->clip.process(yFlt1);
     auto yFlt2 = yClip;
     if (this->flt2Enable) { yFlt2 = this->flt2.process(yClip); }
-    Audio y = yFlt2 * this->gain_lin + x;
+    stereo_t y = yFlt2 * this->gain_lin + x;
     this->updatePeakLevel(1, y);
     return y;
   }

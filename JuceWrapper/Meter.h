@@ -322,17 +322,17 @@ struct StereoMeterBase : public juce::Component {
   bool hasScale { false };
   bool onlyShowLeft { false };
 
-  StereoMeterBase()                                  = default;
-  ~StereoMeterBase() override                        = default;
-  StereoMeterBase(const StereoMeterBase&)            = delete;
-  StereoMeterBase& operator=(const StereoMeterBase&) = delete;
-  StereoMeterBase(StereoMeterBase&&)                 = delete;
-  StereoMeterBase& operator=(StereoMeterBase&&)      = delete;
-  virtual MeterBase& leftMeter() noexcept            = 0;
-  virtual MeterBase& rightMeter() noexcept           = 0;
-  virtual void refresh(Audio xPeak /*, Audio xRms*/) = 0;
-  virtual void updateRelease(signal_t fs)            = 0;
-  virtual int labelHeight() const noexcept           = 0;
+  StereoMeterBase()                                     = default;
+  ~StereoMeterBase() override                           = default;
+  StereoMeterBase(const StereoMeterBase&)               = delete;
+  StereoMeterBase& operator=(const StereoMeterBase&)    = delete;
+  StereoMeterBase(StereoMeterBase&&)                    = delete;
+  StereoMeterBase& operator=(StereoMeterBase&&)         = delete;
+  virtual MeterBase& leftMeter() noexcept               = 0;
+  virtual MeterBase& rightMeter() noexcept              = 0;
+  virtual void refresh(stereo_t xPeak /*, Audio xRms*/) = 0;
+  virtual void updateRelease(signal_t fs)               = 0;
+  virtual int labelHeight() const noexcept              = 0;
 };
 
 template <typename T>
@@ -373,7 +373,7 @@ struct StereoMeter : public StereoMeterBase {
     this->l.setBounds(lArea);
     this->r.setBounds(area);
   }
-  void refresh(Audio xPeak /*, Audio xRms*/) override {
+  void refresh(stereo_t xPeak /*, Audio xRms*/) override {
     this->l.refresh(xPeak.l /*, xRms.l*/);
     this->r.refresh(xPeak.r /*, xRms.r*/);
   }
@@ -415,7 +415,7 @@ struct MeterGroup : public juce::Component {
   virtual void setFontSize(float size) {
     for (auto& m : this->meters) { m->fontSize = size; }
   }
-  void refresh(size_t idx, Audio xPeak /*, Audio xRms*/) {
+  void refresh(size_t idx, stereo_t xPeak /*, Audio xRms*/) {
     this->meters[idx]->refresh(xPeak /*, xRms*/);
   }
   void updateUi() noexcept {

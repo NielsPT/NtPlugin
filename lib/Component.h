@@ -77,11 +77,11 @@ struct ComponentBase {
  * @tparam component_t Type of Component to wrap.
  */
 template <typename signal_t, typename component_t>
-struct StereoComponent : public ComponentBase<Stereo<signal_t>> {
+struct StereoComponent : public ComponentBase<stereo_t> {
   component_t l;
   component_t r;
 
-  Stereo<signal_t> process(Stereo<signal_t> x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     return { this->l.process(x.l), this->r.process(x.r) };
   }
 

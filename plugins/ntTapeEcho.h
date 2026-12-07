@@ -57,8 +57,8 @@ struct ntTapeEcho final : public NtFx::Plugin {
   NtFx::Biquad::EqBand lpf;
   NtFx::Generator::FilteredPinkNoise noise;
   NtFx::DryMix dryMix;
-  Audio fbState;
-  Audio fb_lin { 0.2 };
+  stereo_t fbState;
+  stereo_t fb_lin { 0.2 };
   signal_t tL_ms { 500 };
   signal_t tR_ms { 500 };
   signal_t fb_percent { 20 };
@@ -139,7 +139,7 @@ struct ntTapeEcho final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     auto xNoisy = x + this->noise.process() * this->noise_lin;
     // NtFx::ensureFinite(xNoisy);
     // NtFx::ensureFinite(this->fbState);
@@ -148,7 +148,7 @@ struct ntTapeEcho final : public NtFx::Plugin {
             * (this->swapEnable ? this->fbState.swap() : this->fbState);
     auto yMod = xMod;
     if (this->modEnable) { yMod = this->mod.process(xMod); }
-    Audio yDelay = { this->dlL.process(yMod.l), this->dlR.process(yMod.r) };
+    stereo_t yDelay = { this->dlL.process(yMod.l), this->dlR.process(yMod.r) };
     auto yFbClip =
         NtFx::Clip::soft3rdStereo(yDelay * this->aClip_lin) / aClip_lin;
     // NtFx::ensureFinite(yFbClip);

@@ -77,7 +77,7 @@ struct ShortRmsSensorStereo
     this->l.update();
     this->r.update();
   }
-  Audio getRms() const noexcept {
+  stereo_t getRms() const noexcept {
     return { this->l.getRms(), this->r.getRms() };
   }
 };

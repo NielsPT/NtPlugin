@@ -84,12 +84,12 @@ namespace Reverb {
   };
 
   template <double s_tMax_ms = 13.0>
-  struct SchroederAllPass final : public ComponentBase<Audio> {
+  struct SchroederAllPass final : public ComponentBase<stereo_t> {
     Delay::Short<s_tMax_ms> _dl;
-    Audio _yState { 0 };
+    stereo_t _yState { 0 };
     signal_t g_lin { 0.5 };
     signal_t t_ms { 6 };
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       return this->_yState = this->_dl.process(x + this->g_lin * this->_yState)
           - this->g_lin * x;
     }
@@ -106,14 +106,14 @@ namespace Reverb {
   };
 
   template <size_t n, double tMax_ms = 100.0>
-  struct EarlyReflections final : public ComponentBase<Audio> {
+  struct EarlyReflections final : public ComponentBase<stereo_t> {
     Delay::LongMultiTap<1000.0, n, signal_t> dlL;
     Delay::LongMultiTap<1000.0, n, signal_t> dlR;
     signal_t decayDepth { 1 };
     signal_t tBegin_ms { 7 };
     signal_t tEnd_ms { tMax_ms };
-    Audio process(Audio x) noexcept override {
-      return Audio({ this->dlL.process(x.l), this->dlR.process(x.r) })
+    stereo_t process(stereo_t x) noexcept override {
+      return stereo_t({ this->dlL.process(x.l), this->dlR.process(x.r) })
           / gcem::sqrt(signal_t(n));
     }
     void update() noexcept override {
@@ -134,7 +134,7 @@ namespace Reverb {
   };
 
   template <size_t n = 16, double tMax_ms = 100.0>
-  struct DelayNetwork final : public ComponentBase<Audio> {
+  struct DelayNetwork final : public ComponentBase<stereo_t> {
     std::array<Delay::Short<tMax_ms, signal_t>, n> _dls;
     Delay::Mod mod;
     // FirstOrder::Filter<FirstOrder::Shape::hpf, Audio> dcBlock;
@@ -153,7 +153,7 @@ namespace Reverb {
     signal_t loMult { 1 };
     signal_t fLfMult { 200 };
 
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       // auto yDcBlock = this->dcBlock.process(x);
       auto yMod = this->mod.process(x);
       std::array<signal_t, n> yDls;
@@ -171,7 +171,7 @@ namespace Reverb {
         auto yMult      = this->multLpf[i].process(yDamp) * this->_aLf[i];
         this->_state[i] = yDamp * this->_a[i] + yMult;
       }
-      Audio y;
+      stereo_t y;
       for (size_t i = 2; i < n; i += 4) { y.l += yDls[i] * 4 / gcem::sqrt(n); }
       for (size_t i = 3; i < n; i += 4) { y.r += yDls[i] * 4 / gcem::sqrt(n); }
       return y;
@@ -216,7 +216,7 @@ namespace Reverb {
   };
 
   // https://www.youtube.com/watch?v=Nat7S3OKDV0
-  template <class audio_t = Audio>
+  template <class audio_t = stereo_t>
   struct GoldenRatioAllPass : public ComponentBase<audio_t> {
     static constexpr double goldenRatio = 1.61803;
     Delay::Short<100.0, audio_t> dl1;

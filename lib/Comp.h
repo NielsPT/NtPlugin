@@ -52,17 +52,17 @@ namespace Comp {
   };
 
   template <typename t_sensorType, bool t_linDomain>
-  struct SideChain : public ComponentBase<Audio> {
-    t_sensorType sensor;                 ///< Peak sensor for stereo signals
-    ScSettings settings;                 ///< Side chain settings
-    signal_t thresh_lin   = signal_t(1); ///< Threshold in linear domain
-    signal_t ratio_lin    = signal_t(1); ///< Compression ratio in linear domain
-    signal_t knee_lin     = signal_t(1); ///< Knee width in linear domain
-    signal_t alphaAtt     = signal_t(0); ///< Attack coefficient
-    signal_t alphaRel     = signal_t(0); ///< Release coefficient
-    Audio stateFilter     = Audio(0.0);  ///< State filter for gain computation
-    SideChain()           = default;
-    SideChain(SideChain&) = default;
+  struct SideChain : public ComponentBase<stereo_t> {
+    t_sensorType sensor;                ///< Peak sensor for stereo signals
+    ScSettings settings;                ///< Side chain settings
+    signal_t thresh_lin  = signal_t(1); ///< Threshold in linear domain
+    signal_t ratio_lin   = signal_t(1); ///< Compression ratio in linear domain
+    signal_t knee_lin    = signal_t(1); ///< Knee width in linear domain
+    signal_t alphaAtt    = signal_t(0); ///< Attack coefficient
+    signal_t alphaRel    = signal_t(0); ///< Release coefficient
+    stereo_t stateFilter = stereo_t(0.0); ///< State filter for gain computation
+    SideChain()          = default;
+    SideChain(SideChain&)                  = default;
     SideChain(SideChain&&)                 = default;
     virtual ~SideChain()                   = default;
     SideChain& operator=(SideChain const&) = default;
@@ -73,10 +73,10 @@ namespace Comp {
      * @param x Input stereo signal
      * @return Gain reduction in linear domain.
      */
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       auto ySens = this->sensor.process(x);
       // ensureFinite(this->stateFilter);
-      Audio y;
+      stereo_t y;
       if constexpr (t_linDomain) {
         y = {
           this->_gainComputer_lin(ySens.l, this->stateFilter.l),

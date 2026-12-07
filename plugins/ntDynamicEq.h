@@ -163,15 +163,15 @@ struct ntDynamicEq final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
       return x;
     }
-    Audio acc { 0, 0 };
+    stereo_t acc { 0, 0 };
     if (!this->soloAny) { acc = x; }
-    std::array<Audio, Bands::n> gr { 1, 1, 1, 1 };
+    std::array<stereo_t, Bands::n> gr { 1, 1, 1, 1 };
     for (size_t i = 0; i < Bands::n; i++) {
       auto yFlt = this->bands[i].process(x);
       gr[i]     = this->scs[i].process(yFlt);

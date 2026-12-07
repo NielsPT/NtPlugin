@@ -35,7 +35,7 @@
 #include <cassert>
 
 namespace NtFx {
-struct AdaptiveDeEssSc : public ComponentBase<Audio> {
+struct AdaptiveDeEssSc : public ComponentBase<stereo_t> {
   ShortRmsSensor<> rmsLo;
   ShortRmsSensor<> rmsHi;
   Biquad::LinkwitzLpfFourth xOverLpf;
@@ -60,11 +60,11 @@ struct AdaptiveDeEssSc : public ComponentBase<Audio> {
     this->rmsHi.t_ms               = 10;
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     auto yLpf = this->xOverLpf.process(x);
     auto yHpf = this->xOverHpf.process(x);
-    Audio ySenLo { 0 };
-    Audio ySensHi { 0 };
+    stereo_t ySenLo { 0 };
+    stereo_t ySensHi { 0 };
     if (this->rmsEnable) {
       ySenLo  = this->rmsLo.process(yLpf);
       ySensHi = this->rmsHi.process(yHpf);
@@ -72,7 +72,7 @@ struct AdaptiveDeEssSc : public ComponentBase<Audio> {
       ySenLo  = this->peakLo.process(yLpf);
       ySensHi = this->sc.sensor.process(yHpf);
     }
-    Audio ySc;
+    stereo_t ySc;
     auto xGc = ySensHi / (ySenLo + signal_t(1e-8)) * this->offset_lin;
     ySc.l    = this->sc._gainComputer_lin(xGc.l, this->sc.stateFilter.l);
     ySc.r    = this->sc._gainComputer_lin(xGc.r, this->sc.stateFilter.r);

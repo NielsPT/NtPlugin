@@ -34,7 +34,7 @@ namespace Clip {
     return (x > 1 ? 1 : x < -1 ? -1 : x);
   }
 
-  static inline Audio hardStereo(Audio x) noexcept {
+  static inline stereo_t hardStereo(stereo_t x) noexcept {
     return { hardMono(x.l), hardMono(x.r) };
   }
 
@@ -45,13 +45,15 @@ namespace Clip {
     return x - x_ * x_;
   }
 
-  static inline Audio alt1Stereo(Audio x) { return { alt1(x.l), alt1(x.r) }; }
+  static inline stereo_t alt1Stereo(stereo_t x) {
+    return { alt1(x.l), alt1(x.r) };
+  }
 
   static inline signal_t secondMono(signal_t x, signal_t a) {
     auto x_ = x / 1.5;
     return x_ + a * (x_ * x_ - 0.5);
   }
-  static inline Audio secondStereo(Audio x, signal_t a) {
+  static inline stereo_t secondStereo(stereo_t x, signal_t a) {
     return { secondMono(x.l, a), secondMono(x.r, a) };
   }
   /**
@@ -103,7 +105,7 @@ namespace Clip {
    * @param x Input sample.
    * @return signal_t Output sample.
    */
-  static inline Audio soft3rdStereo(Audio x) {
+  static inline stereo_t soft3rdStereo(stereo_t x) {
     return { soft3rdMono(x.l), soft3rdMono(x.r) };
   }
 
@@ -129,7 +131,7 @@ namespace Clip {
    * @param x Input sample.
    * @return signal_t Output sample.
    */
-  static inline Audio soft5thStereo(Audio x) noexcept {
+  static inline stereo_t soft5thStereo(stereo_t x) noexcept {
     return { soft5thMono(x.l), soft5thMono(x.r) };
   }
 
@@ -137,7 +139,7 @@ namespace Clip {
    * @brief Fifth order soft clipper wrapped in a Component.
    *
    */
-  struct SoftBase : public ComponentBase<Audio> {
+  struct SoftBase : public ComponentBase<stereo_t> {
     signal_t gain_db { 0 };
     signal_t gainIn_lin { 1 };
     signal_t gainOut_lin { 1 };
@@ -157,20 +159,20 @@ namespace Clip {
   };
 
   struct Hard final : public SoftBase {
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       return hardStereo(x * this->gainIn_lin) * this->gainOut_lin;
     }
   };
 
   struct Alt1 final : public SoftBase {
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       return alt1Stereo(x * this->gainIn_lin) * this->gainOut_lin;
     }
   };
 
   struct Second final : public SoftBase {
     FirstOrder::Filter<FirstOrder::Shape::hpf> hpf;
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       return hpf.process(secondStereo(x, this->gainIn_lin / 16));
     }
     void update() noexcept override {
@@ -190,7 +192,7 @@ namespace Clip {
    *
    */
   struct Soft3 final : public SoftBase {
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       return soft3rdStereo(x * this->gainIn_lin) * this->gainOut_lin;
     }
   };
@@ -200,7 +202,7 @@ namespace Clip {
    *
    */
   struct Soft5 final : public SoftBase {
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       return soft5thStereo(x * gainIn_lin) * gainOut_lin;
     }
   };
@@ -247,7 +249,7 @@ namespace Clip {
    *
    */
   struct SoftAntialias3 final : public SoftAntialiasBase {
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       return soft3rdStereo(this->lpf.process(x) * gainIn_lin) * gainOut_lin
           + this->hpf.process(x) * this->bypass1Enable
           + this->hpf2.process(x) * this->bypass2Enable;
@@ -259,7 +261,7 @@ namespace Clip {
    *
    */
   struct SoftAntialias5 final : public SoftAntialiasBase {
-    Audio process(Audio x) noexcept override {
+    stereo_t process(stereo_t x) noexcept override {
       return soft5thStereo(this->lpf.process(x) * gainIn_lin) * gainOut_lin
           + this->hpf.process(x) * this->bypass1Enable
           + this->hpf2.process(x) * this->bypass2Enable;

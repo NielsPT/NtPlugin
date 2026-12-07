@@ -51,7 +51,7 @@ struct ntCompressor final : public NtFx::Plugin {
   bool bypassEnable { false };
   signal_t mix_lin { signal_t(1.0) };
   signal_t makeup_lin { signal_t(1.0) };
-  Audio fbState { signal_t(0.0) };
+  stereo_t fbState { signal_t(0.0) };
 
   ntCompressor() {
     this->primaryKnobs = {
@@ -181,7 +181,7 @@ struct ntCompressor final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
@@ -189,8 +189,8 @@ struct ntCompressor final : public NtFx::Plugin {
     }
     // NtFx::ensureFinite(x);
     // NtFx::ensureFinite(this->fbState);
-    auto yDl   = this->dl.process(x);
-    Audio xHpf = x;
+    auto yDl      = this->dl.process(x);
+    stereo_t xHpf = x;
     if (this->scMode == scMode::feedback) {
       xHpf = this->fbState;
     } else if (this->scMode == scMode::external) {
@@ -198,7 +198,7 @@ struct ntCompressor final : public NtFx::Plugin {
     }
     auto xBoost = this->hpf.process(xHpf);
     auto xSc    = this->scTilt.process(xBoost);
-    Audio gr;
+    stereo_t gr;
     if (this->linEnable) {
       if (this->rmsEnable) {
         gr = this->rmsScLin.process(xSc);

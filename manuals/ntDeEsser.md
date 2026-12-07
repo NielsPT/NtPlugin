@@ -2,7 +2,7 @@
 
 ntDeEsser is a traditional, fixed threshold deesser with selectable filter
 shape. The sensor, which measures the signal level and determines the amount of
-gain reduction is always a bell filter.
+gain reduction, is always a bell filter.
 
 ![ntDeEsser](img/ntDeEsser.png)
 
@@ -26,7 +26,8 @@ the right of this, the **?** button opens the manual for the plugin.
 
 ## Mode
 
-To the right in the UI is the **Mode** selection. The modes are:
+To the right in the UI is the **Mode** selection. **Mode** controls the shape of
+the reduction filter. The modes are:
 
 - **Bell** is a bell shaped filter, matching the detection filter. This is the
   default.

@@ -17,13 +17,13 @@ struct ntTilt final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
       return x;
     }
-    Audio y = filter.process(x);
+    stereo_t y = filter.process(x);
     this->updatePeakLevel(1, y);
     return y;
   }

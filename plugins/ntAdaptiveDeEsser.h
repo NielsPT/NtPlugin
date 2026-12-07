@@ -157,7 +157,7 @@ struct ntAdaptiveDeEsser final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept override {
     auto yDl = this->dl.process(x);
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
@@ -171,7 +171,7 @@ struct ntAdaptiveDeEsser final : public NtFx::Plugin {
       this->updatePeakLevel(1, ySc);
       return ySc;
     }
-    Audio y;
+    stereo_t y;
     auto gain = (ySc * this->red_lin - this->red_lin + 1).absMin();
     if (this->order == Order::e_second) {
       this->shelf2nd.gain_lin = gain;

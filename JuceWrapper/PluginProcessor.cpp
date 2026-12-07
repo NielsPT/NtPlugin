@@ -142,7 +142,7 @@ void Processor::processBlock(
     float l = p_l[i];
     float r = l;
     if (p_r) { r = p_r[i]; }
-    NtFx::Stereo<float> x { l, r };
+    NtFx::Stereo_<float> x { l, r };
     auto y = this->src.process(x);
     // if (this->plug.meters.size() >= 2) {
     //   if (this->plug.meters[0].addRms) { this->plug.xRms[0].process(x); }
