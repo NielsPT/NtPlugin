@@ -26,7 +26,7 @@
 #include "lib/SoftClip.h"
 #include "lib/utils.h"
 
-struct ntExciter final : public NtFx::Plugin {
+struct ntExciter : public NtFx::Plugin {
   NtFx::Biquad::EqBand flt1;
   NtFx::Biquad::EqBand flt2;
   NtFx::Clip::Soft5 clip;
@@ -52,7 +52,7 @@ struct ntExciter final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
@@ -67,7 +67,7 @@ struct ntExciter final : public NtFx::Plugin {
     return y;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     this->flt2.settings.fc_hz = this->flt1.settings.fc_hz * 3;
     this->flt2.settings.q     = this->flt1.settings.q;
     this->gain_lin            = NtFx::invDb(this->gain_db) - 1;
@@ -76,8 +76,7 @@ struct ntExciter final : public NtFx::Plugin {
     this->clip.update();
   }
 
-  void reset(signal_t fs) noexcept override {
-    this->_fs = fs;
+  void reset(signal_t fs) noexcept {
     this->flt1.reset(fs);
     this->flt2.reset(fs);
     this->clip.reset(fs);

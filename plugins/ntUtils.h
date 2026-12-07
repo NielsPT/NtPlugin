@@ -7,7 +7,7 @@
 #include "lib/SoftClip.h"
 #include "lib/utils.h"
 
-struct ntUtils final : public NtFx::Plugin {
+struct ntUtils : public NtFx::Plugin {
   NtFx::Delay::Short<10.0> dl;
   NtFx::Biquad::ButterHpfThird hpf;
   NtFx::Clip::Soft5 softClip;
@@ -40,7 +40,7 @@ struct ntUtils final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     auto yDl = this->dl.process(x);
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
@@ -57,7 +57,7 @@ struct ntUtils final : public NtFx::Plugin {
     return y;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     if (this->delayEnable) {
       this->activateParameter("Delay Time");
     } else {
@@ -81,11 +81,10 @@ struct ntUtils final : public NtFx::Plugin {
     this->softClip.update();
   }
 
-  void reset(signal_t fs) noexcept override {
-    this->_fs = fs;
+  void reset(signal_t fs) noexcept {
     this->dl.reset(fs);
     this->hpf.reset(fs);
-    this->softClip.reset(fs);
+    // this->softClip.reset(fs);
     this->update();
   }
 };

@@ -27,7 +27,7 @@
 #include "lib/Audio.h"
 #include "lib/Biquad.h"
 #include "lib/Comp.h"
-#include "lib/Component.h"
+
 #include "lib/PeakSensor.h"
 #include "lib/RmsSensor.h"
 #include "lib/gcem.h"
@@ -35,7 +35,8 @@
 #include <cassert>
 
 namespace NtFx {
-struct AdaptiveDeEssSc : public ComponentBase<stereo_t> {
+struct AdaptiveDeEssSc {
+  signal_t _fs { 1 };
   ShortRmsSensor<> rmsLo;
   ShortRmsSensor<> rmsHi;
   Biquad::LinkwitzLpfFourth xOverLpf;
@@ -60,7 +61,7 @@ struct AdaptiveDeEssSc : public ComponentBase<stereo_t> {
     this->rmsHi.t_ms               = 10;
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     auto yLpf = this->xOverLpf.process(x);
     auto yHpf = this->xOverHpf.process(x);
     stereo_t ySenLo { 0 };
@@ -81,7 +82,7 @@ struct AdaptiveDeEssSc : public ComponentBase<stereo_t> {
     return ySc;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     this->offset_lin     = gcem::pow(NtFx::invDb(-this->offset_db), 2);
     this->xOverHpf.fc_hz = this->fc_hz;
     this->xOverLpf.fc_hz = this->fc_hz;
@@ -93,8 +94,7 @@ struct AdaptiveDeEssSc : public ComponentBase<stereo_t> {
     this->rmsHi.update();
   }
 
-  void reset(signal_t fs) noexcept override {
-    this->_fs = fs;
+  void reset(signal_t fs) noexcept {
     this->xOverLpf.reset(fs);
     this->xOverHpf.reset(fs);
     this->peakLo.reset(fs);

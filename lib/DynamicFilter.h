@@ -26,7 +26,7 @@
 
 #include "lib/Audio.h"
 #include "lib/Biquad.h"
-#include "lib/Component.h"
+
 #include "lib/gcem.h"
 
 namespace NtFx {
@@ -41,10 +41,11 @@ namespace DynamicFilter {
    * @tparam signal_t
    */
   template <class audio_t = stereo_t>
-  struct ShelfBase : public ComponentBase<audio_t> {
+  struct ShelfBase {
     // Biquad::EqBand6 _flt;
     Biquad::Coeffs6 coeffs;
     Biquad::State<audio_t> state;
+    signal_t _fs { 1 };
     signal_t fc_hz { 2000 }; ///< Cutoff frequency.
     signal_t gain_lin { 1 }; ///< Gain in linear domain.
     signal_t q1 { 0.707 };   ///< Q at the cutoff frequency.
@@ -53,12 +54,12 @@ namespace DynamicFilter {
     signal_t _beta1 { 0 };
     signal_t _beta2 { 0 };
 
-    audio_t process(audio_t x) noexcept override {
+    audio_t process(audio_t x) noexcept {
       this->calcCoeffsProcess();
       return Biquad::processBiquad6<audio_t>(x, this->coeffs, this->state);
     }
 
-    void update() noexcept override {
+    void update() noexcept {
       auto alpha = signal_t(2.0) * signal_t(NTFX_PI) * this->fc_hz / this->_fs;
       this->_alphaSquared = alpha * alpha;
       this->_beta1        = signal_t(2) * alpha / this->q1;
@@ -66,7 +67,7 @@ namespace DynamicFilter {
       this->calcCoeffsUpdate();
     }
 
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->_fs = fs;
       this->update();
     }

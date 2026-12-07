@@ -22,7 +22,7 @@
  */
 
 #include "lib/Audio.h"
-#include "lib/Component.h"
+
 #include "lib/Delay.h"
 #include "lib/FirstOrder.h"
 #include "lib/gcem.h"
@@ -84,39 +84,39 @@ namespace Reverb {
   };
 
   template <double s_tMax_ms = 13.0>
-  struct SchroederAllPass final : public ComponentBase<stereo_t> {
+  struct SchroederAllPass {
     Delay::Short<s_tMax_ms> _dl;
     stereo_t _yState { 0 };
     signal_t g_lin { 0.5 };
     signal_t t_ms { 6 };
-    stereo_t process(stereo_t x) noexcept override {
+    stereo_t process(stereo_t x) noexcept {
       return this->_yState = this->_dl.process(x + this->g_lin * this->_yState)
           - this->g_lin * x;
     }
-    void update() noexcept override {
+    void update() noexcept {
       if (this->t_ms > s_tMax_ms) { this->t_ms = s_tMax_ms; }
       this->_dl.t_ms = this->t_ms;
       this->_dl.update();
     }
-    void reset(signal_t fs) noexcept override {
-      this->_fs = fs;
+    void reset(signal_t fs) noexcept {
+
       this->_dl.reset(fs);
       this->update();
     }
   };
 
   template <size_t n, double tMax_ms = 100.0>
-  struct EarlyReflections final : public ComponentBase<stereo_t> {
+  struct EarlyReflections {
     Delay::LongMultiTap<1000.0, n, signal_t> dlL;
     Delay::LongMultiTap<1000.0, n, signal_t> dlR;
     signal_t decayDepth { 1 };
     signal_t tBegin_ms { 7 };
     signal_t tEnd_ms { tMax_ms };
-    stereo_t process(stereo_t x) noexcept override {
+    stereo_t process(stereo_t x) noexcept {
       return stereo_t({ this->dlL.process(x.l), this->dlR.process(x.r) })
           / gcem::sqrt(signal_t(n));
     }
-    void update() noexcept override {
+    void update() noexcept {
       auto t = primespace<signal_t>(this->tBegin_ms, this->tEnd_ms * 0.9, n);
       for (size_t i = 0; i < n; i++) {
         this->dlL.t_ms[i] = t[i];
@@ -127,14 +127,14 @@ namespace Reverb {
       this->dlL.update();
       this->dlR.update();
     }
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->dlL.reset(fs);
       this->dlR.reset(fs);
     }
   };
 
   template <size_t n = 16, double tMax_ms = 100.0>
-  struct DelayNetwork final : public ComponentBase<stereo_t> {
+  struct DelayNetwork {
     std::array<Delay::Short<tMax_ms, signal_t>, n> _dls;
     Delay::Mod mod;
     // FirstOrder::Filter<FirstOrder::Shape::hpf, Audio> dcBlock;
@@ -153,7 +153,7 @@ namespace Reverb {
     signal_t loMult { 1 };
     signal_t fLfMult { 200 };
 
-    stereo_t process(stereo_t x) noexcept override {
+    stereo_t process(stereo_t x) noexcept {
       // auto yDcBlock = this->dcBlock.process(x);
       auto yMod = this->mod.process(x);
       std::array<signal_t, n> yDls;
@@ -176,7 +176,7 @@ namespace Reverb {
       for (size_t i = 3; i < n; i += 4) { y.r += yDls[i] * 4 / gcem::sqrt(n); }
       return y;
     }
-    void update() noexcept override {
+    void update() noexcept {
       if (this->t60_s < 0.1) { this->t60_s = 0.1; }
       auto t_ms = primespace<signal_t>(this->tBegin_ms, this->tEnd_ms * 0.9, n);
       for (size_t i = 0; i < n; i++) {
@@ -202,8 +202,8 @@ namespace Reverb {
       for (size_t i = 0; i < n; i++) { this->multLpf[i].update(); }
       // this->dcBlock.update();
     }
-    void reset(signal_t fs) noexcept override {
-      this->_fs = fs;
+    void reset(signal_t fs) noexcept {
+
       // this->dcBlock.fc_hz = 10;
       std::fill(this->_state.begin(), this->_state.end(), 0);
       for (size_t i = 0; i < n; i++) { this->_dls[i].reset(fs); }
@@ -217,7 +217,7 @@ namespace Reverb {
 
   // https://www.youtube.com/watch?v=Nat7S3OKDV0
   template <class audio_t = stereo_t>
-  struct GoldenRatioAllPass : public ComponentBase<audio_t> {
+  struct GoldenRatioAllPass {
     static constexpr double goldenRatio = 1.61803;
     Delay::Short<100.0, audio_t> dl1;
     Delay::Short<100.0, audio_t> dl2;
@@ -227,14 +227,14 @@ namespace Reverb {
     audio_t fb2 { 0 };
     audio_t y1 { 0 };
     audio_t y2 { 0 };
-    audio_t process(audio_t x) noexcept override {
+    audio_t process(audio_t x) noexcept {
       auto yDl1 = this->dl1.process(x + (this->y2 - this->y1) * this->fb1);
       auto yDl2 = this->dl2.process(x + (this->y1 + this->y2) * this->fb2);
       this->y1  = yDl1;
       this->y2  = yDl2;
       return yDl2;
     }
-    void update() noexcept override {
+    void update() noexcept {
       this->dl1.t_ms = this->size_ms;
       this->dl2.t_ms = this->size_ms / goldenRatio;
       this->fb1      = gcem::pow(signal_t(10),
@@ -246,8 +246,8 @@ namespace Reverb {
       this->dl1.update();
       this->dl2.update();
     }
-    void reset(signal_t fs) noexcept override {
-      this->_fs = fs;
+    void reset(signal_t fs) noexcept {
+
       this->dl1.reset(fs);
       this->dl2.reset(fs);
       this->update();

@@ -166,7 +166,8 @@ struct ComponentTestSet {
    * @return true if tests pass.
    * @return false if tests fail.
    */
-  bool addTest(ComponentBase<Stereo<signal_t>>* componentObj,
+  template <class component_t>
+  bool addTest(component_t* componentObj,
       std::string objName,
       std::vector<std::string> stimuli);
 
@@ -338,11 +339,13 @@ struct ComponentTest {
   }
 };
 
-bool ComponentTestSet::addTest(ComponentBase<Stereo<signal_t>>* componentObj,
+template <class component_t>
+bool ComponentTestSet::addTest(component_t* componentObj,
     std::string objName,
     std::vector<std::string> stimuli) {
-  this->tests.push_back(std::make_unique<NtFx::ComponentTest>(
-      this, objName, componentObj, stimuli));
+  auto wrapper = new ComponentWrapper<component_t>(componentObj);
+  this->tests.push_back(
+      std::make_unique<NtFx::ComponentTest>(this, objName, wrapper, stimuli));
   return true;
 }
 

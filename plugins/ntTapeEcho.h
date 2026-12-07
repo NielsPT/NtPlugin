@@ -40,7 +40,7 @@ const std::vector<std::string> subDevOptions {
   "sixteenth",
 };
 
-struct ntTapeEcho final : public NtFx::Plugin {
+struct ntTapeEcho : public NtFx::Plugin {
   enum Mode : int { dual, link, sync };
   enum SubDev : int {
     half,
@@ -139,7 +139,7 @@ struct ntTapeEcho final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     auto xNoisy = x + this->noise.process() * this->noise_lin;
     // NtFx::ensureFinite(xNoisy);
     // NtFx::ensureFinite(this->fbState);
@@ -167,7 +167,7 @@ struct ntTapeEcho final : public NtFx::Plugin {
     return y;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     this->aClip_lin = NtFx::invDb(this->clipG_db);
     this->noise_lin = NtFx::invDb(this->noise_db);
     if (this->modEnable) {
@@ -226,8 +226,7 @@ struct ntTapeEcho final : public NtFx::Plugin {
     this->noise.update();
   }
 
-  void reset(signal_t fs) noexcept override {
-    this->_fs = fs;
+  void reset(signal_t fs) noexcept {
     this->dlL.reset(fs);
     this->dlR.reset(fs);
     this->mod.reset(fs);

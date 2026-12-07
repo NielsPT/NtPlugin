@@ -5,7 +5,7 @@
 #include "lib/Tilt.h"
 #include <cstddef>
 
-struct ntTilt final : public NtFx::Plugin {
+struct ntTilt : public NtFx::Plugin {
   NtFx::Tilt<> filter;
   bool bypassEnable { false };
 
@@ -17,7 +17,7 @@ struct ntTilt final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
@@ -28,10 +28,9 @@ struct ntTilt final : public NtFx::Plugin {
     return y;
   }
 
-  void update() noexcept override { this->filter.update(); }
+  void update() noexcept { this->filter.update(); }
 
-  void reset(signal_t fs) noexcept override {
-    this->_fs = fs;
+  void reset(signal_t fs) noexcept {
     this->filter.reset(fs);
     this->update();
   }

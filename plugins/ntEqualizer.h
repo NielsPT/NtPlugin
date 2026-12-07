@@ -50,7 +50,7 @@ const std::vector<std::string> bandOptions {
   "Off",
 };
 
-struct ntEqualizer final : public NtFx::Plugin {
+struct ntEqualizer : public NtFx::Plugin {
   enum Order : int { none, first, second, third, fourth };
   enum Bands : int { lo, loMid, hiMid, hi };
   enum Filters : int {
@@ -121,7 +121,7 @@ struct ntEqualizer final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
@@ -138,7 +138,7 @@ struct ntEqualizer final : public NtFx::Plugin {
     return y;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     if (this->orderHpf == Order::first) {
       deactivateParameter(NtFx::mangleName("kg", "HPF", "Q"));
     } else {
@@ -155,8 +155,7 @@ struct ntEqualizer final : public NtFx::Plugin {
     this->cascade.update();
   }
 
-  void reset(signal_t fs) noexcept override {
-    this->_fs = fs;
+  void reset(signal_t fs) noexcept {
     this->firstOrderHpf.reset(fs);
     this->firstOrderLpf.reset(fs);
     this->cascade.reset(fs);

@@ -28,7 +28,7 @@
 #include <array>
 #include <cstddef>
 
-struct ntDynamicEq final : public NtFx::Plugin {
+struct ntDynamicEq : public NtFx::Plugin {
   enum Bands { lf, loMid, hiMid, hf, n };
   enum AttRelMode { relative, user };
   static constexpr std::array<std::string, Bands::n> bandNames {
@@ -163,7 +163,7 @@ struct ntDynamicEq final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
@@ -194,7 +194,7 @@ struct ntDynamicEq final : public NtFx::Plugin {
     return acc;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     if (this->attRelMode == relative) {
       this->secondaryKnobs[0].isActive = true;
       this->secondaryKnobs[1].isActive = true;
@@ -221,8 +221,7 @@ struct ntDynamicEq final : public NtFx::Plugin {
     this->uiNeedsUpdate = true;
   }
 
-  void reset(signal_t fs) noexcept override {
-    this->_fs = fs;
+  void reset(signal_t fs) noexcept {
     for (size_t i = 0; i < Bands::n; i++) {
       this->bands[i].settings.shape = NtFx::Biquad::Shape::bpf;
       this->scs[i].reset(fs);

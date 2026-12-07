@@ -42,7 +42,7 @@ int main() {
 
   auto modDelayStorage  = std::make_unique<NtFx::Delay::Mod>();
   auto& modDelay        = *modDelayStorage;
-  modDelay.fMod_hz.ui   = 0.5;
+  modDelay.fMod_hz.ui   = 5;
   modDelay.depth_p      = 20;
   modDelay.phaseMod_deg = 90;
   NTFX_ADD_TEST(set, modDelay, "linearSweep");

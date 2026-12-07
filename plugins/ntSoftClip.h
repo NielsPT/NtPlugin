@@ -6,7 +6,7 @@
 #include "lib/Tilt.h"
 #include "lib/utils.h"
 
-struct ntSoftClip final : public NtFx::Plugin {
+struct ntSoftClip : public NtFx::Plugin {
   enum class Mode {
 
     // second,
@@ -73,7 +73,7 @@ struct ntSoftClip final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
@@ -114,7 +114,7 @@ struct ntSoftClip final : public NtFx::Plugin {
     return y;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     this->_preemphGain_lin = this->deemphHpf.fc_hz / 20 - 1;
     this->trim_lin         = NtFx::invDb(this->trim_db);
     this->clipA3.gain_db   = this->gain_db;
@@ -139,15 +139,14 @@ struct ntSoftClip final : public NtFx::Plugin {
     this->deemphHpf.update();
   }
 
-  void reset(signal_t fs) noexcept override {
-    this->_fs = fs;
+  void reset(signal_t fs) noexcept {
     this->clipA3.reset(fs);
     this->clipA5.reset(fs);
     // this->second.reset(fs);
-    this->clip3.reset(fs);
-    this->clip5.reset(fs);
-    this->hard.reset(fs);
-    this->alt1.reset(fs);
+    // this->clip3.reset(fs);
+    // this->clip5.reset(fs);
+    // this->hard.reset(fs);
+    // this->alt1.reset(fs);
     this->lpf.reset(fs);
     this->preTilt.reset(fs);
     this->postTilt.reset(fs);

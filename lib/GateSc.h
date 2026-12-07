@@ -20,7 +20,7 @@
  */
 
 #include "lib/Audio.h"
-#include "lib/Component.h"
+
 #include "lib/PeakSensor.h"
 #include "lib/utils.h"
 
@@ -37,10 +37,11 @@ namespace Gate {
 
   enum State { open, hold, release, closed };
 
-  struct Sc : public ComponentBase<stereo_t> {
+  struct Sc {
     PeakSensorMono sensor;
     ScSettings settings;
     State state;
+    signal_t _fs { 1 };
     signal_t _slopeRel { 0 };
     signal_t _alphaAtt { 0 };
     signal_t _stateAtt { 0 };
@@ -48,23 +49,24 @@ namespace Gate {
     int _nHold { 0 };
     int _holdCount { 0 };
 
-    stereo_t process(stereo_t x) noexcept override {
+    stereo_t process(stereo_t x) noexcept {
       auto xSc = x.absMax();
       auto y   = this->gateSc_db(xSc);
       return { y, y };
     }
 
-    void update() noexcept override {
+    void update() noexcept {
       this->_alphaAtt = gcem::exp(-2200 / (this->settings.tAtt_ms * this->_fs));
       this->_slopeRel = this->settings.range_db * signal_t(20)
           / (this->settings.range_db * this->settings.tRel_ms * signal_t(0.001)
                   * this->_fs
-              + 1e-20);
-      this->_nHold = gcem::round(this->settings.tHold_ms * 0.001 * this->_fs);
+              + signal_t(1e-20));
+      this->_nHold = int(
+          gcem::round(this->settings.tHold_ms * signal_t(0.001) * this->_fs));
       this->sensor.update();
     }
 
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->_fs            = fs;
       _stateAtt            = -100;
       _stateRel            = -100;

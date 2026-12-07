@@ -123,7 +123,7 @@ def newPlugin(plugin: str, cat: str = "") -> bool:
 #include "lib/Audio.h"
 
 
-struct {plugin} final : public NtFx::Plugin {{
+struct {plugin}  : public NtFx::Plugin {{
   bool bypassEnable {{ false }};
 
   {plugin}() {{
@@ -135,7 +135,7 @@ struct {plugin} final : public NtFx::Plugin {{
     this->updateDefaults();
   }}
 
-  Audio process(Audio x) noexcept override {{
+  Audio process(Audio x) noexcept {{
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {{
       this->updatePeakLevel(1, x);
@@ -146,11 +146,10 @@ struct {plugin} final : public NtFx::Plugin {{
     return y;
   }}
 
-  void update() noexcept override {{
+  void update() noexcept {{
   }}
 
-  void reset(signal_t fs) noexcept override {{
-    this->_fs = fs;
+void reset(signal_t fs) noexcept {{
     this->update();
   }}
 }};

@@ -22,7 +22,6 @@
 #pragma once
 
 #include "lib/Audio.h"
-#include "lib/Component.h"
 
 #include "lib/FirstOrder.h"
 #include "lib/gcem.h"
@@ -33,31 +32,39 @@
 namespace NtFx {
 namespace Biquad {
   struct ButterworthTable {
+    signal_t _fs { 1 };
     struct Second {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 0.7071;
     };
     struct Third {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 1.0000;
     };
     struct Fourth {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 0.5412;
       static const constexpr signal_t q1 = 1.3065;
     };
     struct Fifth {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 0.6180;
       static const constexpr signal_t q1 = 1.6182;
     };
     struct Sixth {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 0.5176;
       static const constexpr signal_t q1 = 0.7071;
       static const constexpr signal_t q2 = 1.9319;
     };
     struct Seventh {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 0.5550;
       static const constexpr signal_t q1 = 0.8019;
       static const constexpr signal_t q2 = 2.2471;
     };
     struct Eighth {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 0.5098;
       static const constexpr signal_t q1 = 0.6013;
       static const constexpr signal_t q2 = 0.9000;
@@ -66,31 +73,39 @@ namespace Biquad {
   };
 
   struct LinkwitzTable {
+    signal_t _fs { 1 };
     struct Second {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 0.5;
     };
     struct Third {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 0.5;
     };
     struct Fourth {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 0.7071;
       static const constexpr signal_t q1 = 0.7071;
     };
     struct Fifth {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 0.7071;
       static const constexpr signal_t q1 = 0.7071;
     };
     struct Sixth {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 0.5;
       static const constexpr signal_t q1 = 1.0;
       static const constexpr signal_t q2 = 1.0;
     };
     struct Seventh {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 0.5;
       static const constexpr signal_t q1 = 1.0;
       static const constexpr signal_t q2 = 1.0;
     };
     struct Eighth {
+      signal_t _fs { 1 };
       static const constexpr signal_t q0 = 0.54;
       static const constexpr signal_t q1 = 1.35;
       static const constexpr signal_t q2 = 0.54;
@@ -111,6 +126,7 @@ namespace Biquad {
   };
 
   struct Settings {
+    signal_t _fs { 1 };
     Shape shape { Shape::bell };
     signal_t fc_hz { 1000.0 };
     signal_t gain_db { 0.0 };
@@ -118,34 +134,40 @@ namespace Biquad {
   };
 
   struct Coeffs6 {
+    signal_t _fs { 1 };
     std::array<signal_t, 3> b { 1, 0, 0 };
     std::array<signal_t, 3> a { 1, 0, 0 };
   };
 
   struct Coeffs5 {
+    signal_t _fs { 1 };
     std::array<signal_t, 3> b { 1, 0, 0 };
     std::array<signal_t, 2> a { 0, 0 };
   };
 
   struct Coeffs4 {
+    signal_t _fs { 1 };
     std::array<signal_t, 2> b { 0, 0 };
     std::array<signal_t, 2> a { 0, 0 };
   };
 
   template <int nStages = 1>
   struct CascadeCoeffs {
+    signal_t _fs { 1 };
     std::array<Coeffs4, nStages> c;
     signal_t b0 { 1 };
   };
 
   template <class audio_t>
   struct State {
+    signal_t _fs { 1 };
     std::array<audio_t, 2> x { 0, 0 };
     std::array<audio_t, 2> y { 0, 0 };
   };
 
   template <size_t nStages = 1, class audio_t = stereo_t>
   struct CascadeState {
+    signal_t _fs { 1 };
     std::array<audio_t, 2> _xn { 0, 0 };
     std::array<audio_t, 2 * nStages> _yn { 0, 0 };
   };
@@ -331,7 +353,6 @@ namespace Biquad {
       break;
     case Shape::none:
     default:
-      c = { { 1.0, 0.0, 0.0 }, { 1.0, 0.0, 0.0 } };
       break;
     }
     return c;
@@ -414,39 +435,47 @@ namespace Biquad {
   }
 
   template <class audio_t>
-  struct Filter final : public ComponentBase<audio_t> {
+  struct Filter {
+    signal_t _fs { 1 };
     Settings settings;
     Coeffs5 coeffs;
     State<audio_t> state;
 
-    audio_t process(audio_t x) noexcept override {
+    audio_t process(audio_t x) noexcept {
       return processBiquad5<audio_t>(x.l, this->coeffs, this->state);
     }
-    void update() noexcept override {
+    void update() noexcept {
       this->coeffs = calcCoeffs5(this->settings, this->_fs);
     }
-    void reset(signal_t fs) noexcept override {
-      this->_fs   = fs;
-      this->state = { { 0, 0 }, { 0, 0 } };
+    void reset(signal_t fs) noexcept {
+      this->_fs = fs;
+      State<audio_t> _s;
+      this->state = _s;
       this->update();
     }
   };
 
   template <int nStages, class audio_t = stereo_t>
-  struct Cascade final : public ComponentBase<audio_t> {
+  struct Cascade {
+    signal_t _fs { 1 };
     std::array<Settings, nStages> settings;
     CascadeCoeffs<nStages> coeffs;
     CascadeState<nStages, audio_t> state;
-    audio_t process(audio_t x) noexcept override {
+    audio_t process(audio_t x) noexcept {
       return processCascade<nStages, audio_t>(x, state, coeffs);
     }
-    void update() noexcept override {
+    void update() noexcept {
       this->coeffs = calcCascadeCoeffs<nStages>(this->settings, this->_fs);
+    }
+    void reset(signal_t fs) {
+      this->_fs = fs;
+      this->update();
     }
   };
 
   template <int order, Shape shape, class qTable, class audio_t>
-  struct FilterBase : public ComponentBase<audio_t> {
+  struct FilterBase {
+    signal_t _fs { 1 };
     constexpr static const int nStages = order / 2;
     Cascade<nStages, audio_t> cascade;
     FirstOrder::Filter<(
@@ -489,13 +518,13 @@ namespace Biquad {
         this->cascade.settings[3].q = qTable::Eighth::q3;
       }
     }
-    audio_t process(audio_t x) noexcept override {
+    audio_t process(audio_t x) noexcept {
       if constexpr (order % 2) {
         return this->firstOrder.process(this->cascade.process(x));
       }
       return this->cascade.process(x);
     }
-    void update() noexcept override {
+    void update() noexcept {
       for (size_t i = 0; i < nStages; i++) {
         this->cascade.settings[i].fc_hz = fc_hz;
       }
@@ -505,7 +534,7 @@ namespace Biquad {
         this->firstOrder.update();
       }
     }
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->cascade.reset(fs);
       if constexpr (order % 2) { this->firstOrder.reset(fs); }
       this->update();

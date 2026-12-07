@@ -30,7 +30,7 @@
 #include "lib/utils.h"
 #include <cstddef>
 
-struct ntCompressor final : public NtFx::Plugin {
+struct ntCompressor : public NtFx::Plugin {
   enum scMode { feedForward = 0, feedback, external };
   NtFx::Delay::Long<10.0> dl;
   NtFx::Comp::ScSettings scSettings;
@@ -181,7 +181,7 @@ struct ntCompressor final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
@@ -226,7 +226,7 @@ struct ntCompressor final : public NtFx::Plugin {
     return y;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     this->peakScDb.settings  = this->scSettings;
     this->peakScLin.settings = this->scSettings;
     this->rmsScDb.settings   = this->scSettings;
@@ -250,16 +250,15 @@ struct ntCompressor final : public NtFx::Plugin {
     this->mix_lin    = signal_t(this->mix_percent / 100.0);
   }
 
-  void reset(signal_t fs) noexcept override {
-    this->_fs     = fs;
+  void reset(signal_t fs) noexcept {
     this->fbState = signal_t(0);
-    this->peakScDb.reset(this->_fs);
-    this->peakScLin.reset(this->_fs);
-    this->rmsScDb.reset(this->_fs);
-    this->rmsScLin.reset(this->_fs);
-    this->hpf.reset(this->_fs);
-    this->scTilt.reset(this->_fs);
-    this->dl.reset(this->_fs);
+    this->peakScDb.reset(fs);
+    this->peakScLin.reset(fs);
+    this->rmsScDb.reset(fs);
+    this->rmsScLin.reset(fs);
+    this->hpf.reset(fs);
+    this->scTilt.reset(fs);
+    this->dl.reset(fs);
     this->update();
   }
 };

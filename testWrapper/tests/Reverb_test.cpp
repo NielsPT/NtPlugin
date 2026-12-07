@@ -34,7 +34,7 @@ int main() {
   NTFX_ADD_TEST(set, tail01s, "impulse");
 
   auto _goldenRatioAllPass =
-      std::make_unique<NtFx::Reverb::GoldenRatioAllPass<Audio>>();
+      std::make_unique<NtFx::Reverb::GoldenRatioAllPass<stereo_t>>();
   auto& goldenRatioAllPass   = *_goldenRatioAllPass;
   goldenRatioAllPass.t60_ms  = 100;
   goldenRatioAllPass.size_ms = 5;

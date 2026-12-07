@@ -7,7 +7,7 @@
 #include "lib/Plugin.h"
 #include "lib/Reverb.h"
 
-struct ntKleinReverb final : public NtFx::Plugin {
+struct ntKleinReverb : public NtFx::Plugin {
   NtFx::Reverb::GoldenRatioAllPass<signal_t> rev;
   NtFx::ExpGlider sizeGlide_ms;
   NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::lpf, signal_t> lpf;
@@ -15,6 +15,7 @@ struct ntKleinReverb final : public NtFx::Plugin {
   NtFx::DryMix dryMix;
   signal_t t60_s { 1 };
   signal_t size_m { 13 };
+  signal_t _fs { 1 };
   bool bypassEnable { false };
 
   ntKleinReverb() {
@@ -36,7 +37,7 @@ struct ntKleinReverb final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
@@ -52,7 +53,7 @@ struct ntKleinReverb final : public NtFx::Plugin {
     return y;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     this->rev.t60_ms      = this->t60_s * 1000;
     this->sizeGlide_ms.ui = this->size_m * signal_t(1000.0 / 340.0);
     this->sizeGlide_ms.update(this->_fs);
@@ -62,7 +63,7 @@ struct ntKleinReverb final : public NtFx::Plugin {
     this->dryMix.update();
   }
 
-  void reset(signal_t fs) noexcept override {
+  void reset(signal_t fs) noexcept {
     this->_fs = fs;
     this->rev.reset(fs);
     this->lpf.reset(fs);

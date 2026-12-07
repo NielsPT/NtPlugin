@@ -28,7 +28,7 @@
 #include "lib/Plugin.h"
 #include <cstddef>
 
-struct ntDeEsser final : public NtFx::Plugin {
+struct ntDeEsser : public NtFx::Plugin {
   enum class Mode { bell, shelf, wide };
   NtFx::Delay::Short<10.0> dl;
   NtFx::Comp::PeakSideChainLin sc;
@@ -118,7 +118,7 @@ struct ntDeEsser final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     auto yDl = this->dl.process(x);
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
@@ -148,7 +148,7 @@ struct ntDeEsser final : public NtFx::Plugin {
     return y;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     this->red_lin                  = this->red_p / 100;
     this->sc.settings.ratio        = 20 * this->red_lin;
     this->sc.settings.tPeakHold_ms = this->dl.t_ms;
@@ -170,13 +170,12 @@ struct ntDeEsser final : public NtFx::Plugin {
     this->latency = size_t(this->dl._n);
   }
 
-  void reset(signal_t fs) noexcept override {
+  void reset(signal_t fs) noexcept {
     this->sc.reset(fs);
     this->shelf.reset(fs);
     this->scBpf.reset(fs);
     this->bpf.reset(fs);
     this->dl.reset(fs);
-    this->_fs = fs;
     this->update();
   }
 };

@@ -24,7 +24,7 @@
  */
 
 #include "lib/Audio.h"
-#include "lib/Component.h"
+
 #include "lib/Glider.h"
 #include "lib/gcem.h"
 #include <array>
@@ -50,7 +50,8 @@ namespace Delay {
    * `update()` method. Processing is performed in the `process()` method.
    */
   template <double dlLen_ms, typename T = stereo_t>
-  struct Short final : public ComponentBase<T> {
+  struct Short {
+    signal_t _fs { 1 };
     constexpr const static int nDl = dlLen_ms * 192
         * 8; /**< Total samples in delay line (192 kHz * 8x oversampling) */
     std::array<T, nDl> dl; /**< Fixed circular buffer for delay samples */
@@ -67,7 +68,7 @@ namespace Delay {
      * @param x Input sample (Audio stereo or scalar type)
      * @return Delayed sample from the delay buffer
      */
-    T process(T x) noexcept override {
+    T process(T x) noexcept {
       // store(x);
       this->dl[this->_i] = x;
       auto y             = load();
@@ -94,7 +95,7 @@ namespace Delay {
      * Converts the delay time in milliseconds to the number of samples
      * based on the current sample rate. Clamps to maximum buffer size.
      */
-    void update() noexcept override {
+    void update() noexcept {
       this->_n = int(gcem::floor(this->t_ms * 0.001 * this->_fs));
       if (this->_n >= nDl) { this->_n = nDl; }
     }
@@ -107,7 +108,7 @@ namespace Delay {
      *
      * @param fs Sample rate in Hz (e.g., 48000)
      */
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->_fs = fs;
       std::fill(this->dl.begin(), this->dl.end(), 0);
       this->update();
@@ -126,7 +127,8 @@ namespace Delay {
    * @tparam T Sample type (Audio for stereo, or scalar for mono).
    */
   template <double dlLen_ms, typename T = stereo_t>
-  struct Long final : public ComponentBase<T> {
+  struct Long {
+    signal_t _fs { 1 };
     int _nDl {
       1
     }; /**< Number of samples in delay buffer (runtime-determined) */
@@ -138,7 +140,7 @@ namespace Delay {
     /**
      * @brief Process a single sample through the dynamic delay line.
      */
-    T process(T x) noexcept override {
+    T process(T x) noexcept {
       auto y = load();
       store(x);
       if (this->_n == 0) { return x; }
@@ -159,7 +161,7 @@ namespace Delay {
     /**
      * @brief Update the internal delay time in samples.
      */
-    void update() noexcept override {
+    void update() noexcept {
       this->_n = int(gcem::floor(this->t_ms * 0.001 * this->_fs));
       if (this->_n >= this->_nDl) { this->_n = this->_nDl; }
     }
@@ -170,7 +172,7 @@ namespace Delay {
      *
      * @param fs Sample rate in Hz
      */
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->_fs  = fs;
       this->_nDl = int(gcem::ceil(dlLen_ms * 0.001 * this->_fs));
       this->_dl.resize(this->_nDl);
@@ -191,7 +193,8 @@ namespace Delay {
    * @tparam T Sample type (Audio for stereo, or scalar for mono).
    */
   template <double dlLen_ms, size_t nTaps, typename audio_t = stereo_t>
-  struct LongMultiTap final : public ComponentBase<audio_t> {
+  struct LongMultiTap {
+    signal_t _fs { 1 };
     std::vector<audio_t> _dl; /**< Dynamic circular buffer for delay samples */
     std::array<signal_t, nTaps> t_ms; /**< Desired delay time in milliseconds */
     std::array<signal_t, nTaps> g_lin; /**< Gain for taps in linear domain */
@@ -204,7 +207,7 @@ namespace Delay {
     /**
      * @brief Process a single sample through the dynamic delay line.
      */
-    audio_t process(audio_t x) noexcept override {
+    audio_t process(audio_t x) noexcept {
       this->_dl[this->_i] = x;
       audio_t y           = 0;
       for (size_t i = 0; i < nTaps; i++) {
@@ -221,7 +224,7 @@ namespace Delay {
     /**
      * @brief Update the internal delay time in samples.
      */
-    void update() noexcept override {
+    void update() noexcept {
       for (size_t i = 0; i < nTaps; i++) {
         this->_n[i] = int(gcem::floor(this->t_ms[i] * 0.001 * this->_fs));
         if (this->_n[i] >= this->_nDl) { this->_n[i] = this->_nDl - 1; }
@@ -234,7 +237,7 @@ namespace Delay {
      *
      * @param fs Sample rate in Hz
      */
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->_fs  = fs;
       this->_nDl = int(gcem::ceil(dlLen_ms * 0.001 * this->_fs));
       this->_dl.resize(this->_nDl);
@@ -275,7 +278,8 @@ namespace Delay {
    * @tparam T Sample type (Audio or scalar)
    */
   template <double dlLen_ms, typename T = stereo_t>
-  struct ShortGlided final : public ComponentBase<T> {
+  struct ShortGlided {
+    signal_t _fs { 1 };
     constexpr const static int _nDl =
         dlLen_ms * 192 * 8; /**< Total samples in delay line */
     std::array<T, _nDl> dl; /**< Fixed circular buffer */
@@ -287,7 +291,7 @@ namespace Delay {
      *
      * Advances the glider, then reads from the smoothed delay position.
      */
-    T process(T x) noexcept override {
+    T process(T x) noexcept {
       this->t_ms.process();
       this->dl[this->_i++] = x;
       if (this->_i >= this->_nDl) { this->_i = 0; }
@@ -300,12 +304,12 @@ namespace Delay {
     }
 
     /// @brief Update the glider's sample rate dependent parameters.
-    void update() noexcept override { this->t_ms.update(this->_fs); }
+    void update() noexcept { this->t_ms.update(this->_fs); }
 
     /**
      * @brief Initialize with sample rate and clear buffer.
      */
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->_fs = fs;
       std::fill(this->dl.begin(), this->dl.end(), 0);
       this->update();
@@ -322,7 +326,8 @@ namespace Delay {
    * @tparam T Sample type (Audio or scalar)
    */
   template <double dlLen_ms, typename T = stereo_t>
-  struct LongGlided final : public ComponentBase<T> {
+  struct LongGlided {
+    signal_t _fs { 1 };
     std::vector<T> dl;    /**< Dynamic circular buffer */
     ExpGlider t_ms { 0 }; /**< Smoothed delay time parameter in milliseconds */
     int _nDl { 1 };       /**< Number of samples in delay buffer */
@@ -332,7 +337,7 @@ namespace Delay {
     /**
      * @brief Process a sample with smoothed, dynamic delay time.
      */
-    T process(T x) noexcept override {
+    T process(T x) noexcept {
       this->t_ms.process();
       this->dl[this->_i++] = x;
       if (this->_i >= this->_nDl) { this->_i = 0; }
@@ -348,12 +353,12 @@ namespace Delay {
     /**
      * @brief Update the glider's sample rate dependent parameters.
      */
-    void update() noexcept override { this->t_ms.update(this->_fs); }
+    void update() noexcept { this->t_ms.update(this->_fs); }
 
     /**
      * @brief Initialize with sample rate, allocating the dynamic buffer.
      */
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->_fs = fs;
       this->update();
       // TODO: get rid of dlLen and make it truly dynamic.
@@ -376,7 +381,8 @@ namespace Delay {
    * @tparam nCoeffs Number of interpolation coefficients (default 4 for cubic)
    */
   template <int nDl, typename T = stereo_t, int nCoeffs = 4>
-  struct ShortFract final : public ComponentBase<T> {
+  struct ShortFract {
+    signal_t _fs { 1 };
     std::array<T, nCoeffs> coeffs; /**< Lagrange interpolation coefficients */
     std::array<T, nDl * 2>
         dl; /**< Duplicated circular buffer for wrap-around-free indexing */
@@ -394,7 +400,7 @@ namespace Delay {
      * @param x Input sample
      * @return Interpolated delayed sample
      */
-    T process(T x) noexcept override {
+    T process(T x) noexcept {
       this->dl[size_t(this->_i)]       = x;
       this->dl[size_t(this->_i + nDl)] = x;
       this->_i++;
@@ -420,7 +426,7 @@ namespace Delay {
      * The fractional delay is centered at D which adjusts for filter group
      * delay.
      */
-    void update() noexcept override {
+    void update() noexcept {
       auto delay_samples = this->t_ms * this->_fs * 0.001;
       delay_samples      = delay_samples < 1.0f ? 1.0f : delay_samples;
       auto n             = int(delay_samples);
@@ -464,7 +470,7 @@ namespace Delay {
       }
     }
 
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->_fs = fs;
       std::fill(this->dl.begin(), this->dl.end(), 0);
       this->update();
@@ -485,7 +491,8 @@ namespace Delay {
    * - `depth_p`: Modulation depth as a percentage of maximum delay
    * - `phaseMod_deg`: Phase offset between left and right channels (degrees)
    */
-  struct Mod final : public ComponentBase<stereo_t> {
+  struct Mod {
+    signal_t _fs { 1 };
     constexpr static const signal_t minRate_hz =
         0.1; /**< Minimum LFO frequency (Hz) */
     constexpr static const int tModDlMax_ms =
@@ -516,7 +523,7 @@ namespace Delay {
      * @param x Stereo input (Audio with .l and .r members)
      * @return Modulated delayed stereo output
      */
-    stereo_t process(stereo_t x) noexcept override {
+    stereo_t process(stereo_t x) noexcept {
       this->_tDelayMod_s.process();
       this->_phaseMod_rad.process();
       this->fMod_hz.process();
@@ -540,7 +547,7 @@ namespace Delay {
      * modulation frequency. Converts phase offset from degrees to radians.
      * Enforces minimum LFO frequency of 0.1 Hz. Updates all gliders.
      */
-    void update() noexcept override {
+    void update() noexcept {
       // Modulation depth = depth_p% * max_delay_ms, adjusted for frequency
       this->_tDelayMod_s.ui = this->depth_p * tModDlMax_ms / 2000000;
       this->_tDelayMod_s.ui /= this->fMod_hz.ui;
@@ -556,10 +563,11 @@ namespace Delay {
      *
      * @param fs Sample rate in Hz
      */
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->_fs = fs;
       this->l.reset(fs);
       this->r.reset(fs);
+      this->update();
     }
   };
 }

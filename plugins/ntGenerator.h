@@ -7,7 +7,7 @@
 #include <cassert>
 #include <vector>
 
-struct ntGenerator final : public NtFx::Plugin {
+struct ntGenerator : public NtFx::Plugin {
   enum class Mode : int {
     sin,
     saw,
@@ -61,7 +61,7 @@ struct ntGenerator final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     this->updatePeakLevel(0, x);
     stereo_t yGen = { 0, 0 };
     switch (this->mode) {
@@ -94,7 +94,7 @@ struct ntGenerator final : public NtFx::Plugin {
     return y;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     wet_lin                       = NtFx::invDb(wet_db);
     dry_lin                       = NtFx::invDb(dry_db);
     this->filteredPink.lpf.fc_hz  = this->fLpf;
@@ -107,7 +107,7 @@ struct ntGenerator final : public NtFx::Plugin {
     sin.update();
     saw.update();
     square.update();
-    white.update();
+    // white.update();
     pink.update();
     filteredWhite.update();
     filteredPink.update();
@@ -125,15 +125,14 @@ struct ntGenerator final : public NtFx::Plugin {
     }
   }
 
-  void reset(signal_t fs) noexcept override {
+  void reset(signal_t fs) noexcept {
     sin.reset(fs);
     saw.reset(fs);
     square.reset(fs);
-    white.reset(fs);
+    // white.reset(fs);
     pink.reset(fs);
     filteredWhite.reset(fs);
     filteredPink.reset(fs);
-    this->_fs = fs;
     this->update();
   }
 };

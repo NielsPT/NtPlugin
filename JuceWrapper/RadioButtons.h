@@ -71,7 +71,7 @@ struct ToggleSetBase : public juce::Component, public juce::ChangeBroadcaster {
   }
 };
 
-struct ToggleSet final : public ToggleSetBase {
+struct ToggleSet : public ToggleSetBase {
   ToggleSetSpec _spec;
   ToggleSet(ToggleSetSpec spec, UiSpec& uiSpec)
       : ToggleSetBase(uiSpec), _spec(spec) {
@@ -87,12 +87,12 @@ struct ToggleSet final : public ToggleSetBase {
     }
   }
   ToggleSet(ToggleSet&&)            = delete;
-  ~ToggleSet() final                = default;
+  ~ToggleSet()                      = default;
   ToggleSet& operator=(ToggleSet&&) = delete;
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ToggleSet)
 };
 
-struct RadioButtonSet final : public ToggleSetBase {
+struct RadioButtonSet : public ToggleSetBase {
   RadioButtonSetSpec& _spec;
   static int _s_id;
   RadioButtonSet(RadioButtonSetSpec& spec, UiSpec& uiSpec)
@@ -123,7 +123,7 @@ struct RadioButtonSet final : public ToggleSetBase {
     }
   }
   RadioButtonSet(RadioButtonSet&&)            = delete;
-  ~RadioButtonSet() final                     = default;
+  ~RadioButtonSet()                           = default;
   RadioButtonSet& operator=(RadioButtonSet&&) = delete;
 
   void updateToggleStates(size_t i) override {

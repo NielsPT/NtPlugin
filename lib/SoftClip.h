@@ -23,7 +23,7 @@
  */
 
 #include "lib/Audio.h"
-#include "lib/Component.h"
+
 #include "lib/FirstOrder.h"
 #include "lib/utils.h"
 #include <array>
@@ -139,7 +139,8 @@ namespace Clip {
    * @brief Fifth order soft clipper wrapped in a Component.
    *
    */
-  struct SoftBase : public ComponentBase<stereo_t> {
+  // TODO: get rid of softbase.
+  struct SoftBase {
     signal_t gain_db { 0 };
     signal_t gainIn_lin { 1 };
     signal_t gainOut_lin { 1 };
@@ -149,38 +150,38 @@ namespace Clip {
     virtual ~SoftBase()                  = default;
     SoftBase& operator=(const SoftBase&) = default;
     SoftBase& operator=(SoftBase&&)      = default;
-    void update() noexcept override {
+    void update() noexcept {
       this->gainIn_lin  = invDb(this->gain_db);
       this->gainOut_lin = 1 / invDb(this->gain_db);
       if (this->gain_db > 0) {
         this->gainOut_lin = 1 / invDb(this->gain_db * 0.5);
       }
     }
+    void reset(signal_t fs) noexcept { }
   };
 
-  struct Hard final : public SoftBase {
-    stereo_t process(stereo_t x) noexcept override {
+  struct Hard : public SoftBase {
+    stereo_t process(stereo_t x) noexcept {
       return hardStereo(x * this->gainIn_lin) * this->gainOut_lin;
     }
   };
 
-  struct Alt1 final : public SoftBase {
-    stereo_t process(stereo_t x) noexcept override {
+  struct Alt1 : public SoftBase {
+    stereo_t process(stereo_t x) noexcept {
       return alt1Stereo(x * this->gainIn_lin) * this->gainOut_lin;
     }
   };
 
-  struct Second final : public SoftBase {
+  struct Second : public SoftBase {
     FirstOrder::Filter<FirstOrder::Shape::hpf> hpf;
-    stereo_t process(stereo_t x) noexcept override {
+    stereo_t process(stereo_t x) noexcept {
       return hpf.process(secondStereo(x, this->gainIn_lin / 16));
     }
-    void update() noexcept override {
+    void update() noexcept {
       this->SoftBase::update();
       this->hpf.update();
     }
-    void reset(signal_t fs) noexcept override {
-      this->_fs       = fs;
+    void reset(signal_t fs) noexcept {
       this->hpf.fc_hz = 20;
       this->hpf.reset(fs);
       this->update();
@@ -191,8 +192,8 @@ namespace Clip {
    * @brief Third order soft clipper wrapped in a Component.
    *
    */
-  struct Soft3 final : public SoftBase {
-    stereo_t process(stereo_t x) noexcept override {
+  struct Soft3 : public SoftBase {
+    stereo_t process(stereo_t x) noexcept {
       return soft3rdStereo(x * this->gainIn_lin) * this->gainOut_lin;
     }
   };
@@ -201,8 +202,8 @@ namespace Clip {
    * @brief Fifth order soft clipper wrapped in a Component.
    *
    */
-  struct Soft5 final : public SoftBase {
-    stereo_t process(stereo_t x) noexcept override {
+  struct Soft5 : public SoftBase {
+    stereo_t process(stereo_t x) noexcept {
       return soft5thStereo(x * gainIn_lin) * gainOut_lin;
     }
   };
@@ -224,7 +225,7 @@ namespace Clip {
     ~SoftAntialiasBase() override                          = default;
     SoftAntialiasBase& operator=(const SoftAntialiasBase&) = default;
     SoftAntialiasBase& operator=(SoftAntialiasBase&&)      = default;
-    void update() noexcept override {
+    void update() noexcept {
       this->gainIn_lin  = invDb(this->gain_db);
       this->gainOut_lin = 1 / invDb(this->gain_db);
       if (this->gainOut_lin < 0.5) { this->gainOut_lin = 0.5; }
@@ -232,8 +233,7 @@ namespace Clip {
       this->hpf.update();
       this->hpf2.update();
     }
-    void reset(signal_t fs) noexcept override {
-      this->_fs        = fs;
+    void reset(signal_t fs) noexcept {
       this->lpf.fc_hz  = fs / 8;
       this->hpf.fc_hz  = fs / 8;
       this->hpf2.fc_hz = fs / 2;
@@ -248,8 +248,8 @@ namespace Clip {
    * @brief Third order soft clipper with rudimental antialiasing filter.
    *
    */
-  struct SoftAntialias3 final : public SoftAntialiasBase {
-    stereo_t process(stereo_t x) noexcept override {
+  struct SoftAntialias3 : public SoftAntialiasBase {
+    stereo_t process(stereo_t x) noexcept {
       return soft3rdStereo(this->lpf.process(x) * gainIn_lin) * gainOut_lin
           + this->hpf.process(x) * this->bypass1Enable
           + this->hpf2.process(x) * this->bypass2Enable;
@@ -260,8 +260,8 @@ namespace Clip {
    * @brief Fifth order soft clipper with rudimental antialiasing filter.
    *
    */
-  struct SoftAntialias5 final : public SoftAntialiasBase {
-    stereo_t process(stereo_t x) noexcept override {
+  struct SoftAntialias5 : public SoftAntialiasBase {
+    stereo_t process(stereo_t x) noexcept {
       return soft5thStereo(this->lpf.process(x) * gainIn_lin) * gainOut_lin
           + this->hpf.process(x) * this->bypass1Enable
           + this->hpf2.process(x) * this->bypass2Enable;

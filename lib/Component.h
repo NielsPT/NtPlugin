@@ -29,12 +29,13 @@
 
 namespace NtFx {
 /**
- * @brief Base class for audio components in NtPlugin. All processors adhere to
+ * @brief Base class for audio components in NtPlugin. All processors adhere
+ to
  * this interface.
  *
  * @tparam signal_t Datatype for audio signals.
  */
-template <typename T>
+template <typename audio_t>
 struct ComponentBase {
   /**
    * @brief Sample rate of component.
@@ -48,17 +49,19 @@ struct ComponentBase {
    * @param x T Input
    * @return T output.
    */
-  virtual T process(T x) noexcept = 0;
+  virtual audio_t process(audio_t x) noexcept = 0;
 
   /**
-   * @brief Called when ever a parameter (knob or toggle) changes. Update your
+   * @brief Called when ever a parameter (knob or toggle) changes. Update
+   your
    * coefficients here.
    *
    */
   virtual void update() noexcept { }
 
   /**
-   * @brief Called when the plugin loads and when ever the samplerate or buffer
+   * @brief Called when the plugin loads and when ever the samplerate or
+   buffer
    * size changes.
    *
    * @param fs Sample rate. If you need it for calculateCoeffs, store it.
@@ -71,52 +74,50 @@ struct ComponentBase {
 
 /**
  * @brief Wraps two objects of type Component<signal_t> as a
- * Component<Audio> and calls through the both objects.
+ * Component<stereo_t> and calls through the both objects.
  *
  * @tparam signal_t Datatype for signal. Must be a floating point type.
  * @tparam component_t Type of Component to wrap.
  */
-template <typename signal_t, typename component_t>
-struct StereoComponent : public ComponentBase<stereo_t> {
-  component_t l;
-  component_t r;
-
+template <typename component_t>
+struct ComponentWrapper : public ComponentBase<stereo_t> {
+  ComponentWrapper(component_t* _c) : c(_c) { }
+  component_t* c;
   stereo_t process(stereo_t x) noexcept override {
-    return { this->l.process(x.l), this->r.process(x.r) };
+    return { this->c->process(x) };
   }
-
-  void update() noexcept override {
-    this->l.update();
-    this->r.update();
-  }
-
+  void update() noexcept override { this->c->update(); }
   void reset(signal_t fs) noexcept override {
-    this->l.reset(fs);
-    this->r.reset(fs);
+    this->c->reset(fs);
     this->update();
   }
 };
 
 /**
- * @brief Wraps an object of type Component<signal_t> as a
- * Component<Audio> and calls through the objects.
- * Makes nesting of template parameters consistent for mono and stereo
- * components.
+ * @brief Wraps two objects of type Component<signal_t> as a
+ * Component<stereo_t> and calls through the both objects.
  *
  * @tparam signal_t Datatype for signal. Must be a floating point type.
  * @tparam component_t Type of Component to wrap.
  */
 template <typename signal_t, typename component_t>
-struct MonoComponent : public ComponentBase<Mono<signal_t>> {
+struct StereoComponent {
   component_t l;
-  Mono<signal_t> process(Mono<signal_t> x) noexcept override {
-    return this->l.process(x.l);
+  component_t r;
+
+  stereo_t process(stereo_t x) noexcept {
+    return { this->l.process(x.l), this->r.process(x.r) };
   }
 
-  void update() noexcept override { this->l.update(); }
-  void reset(signal_t fs) noexcept override { this->l.reset(fs); }
-};
+  void update() noexcept {
+    this->l.update();
+    this->r.update();
+  }
 
-// template <typename signal_t, typename component_t>
-// using AudioComponent = StereoComponent<signal_t, component_t>;
+  void reset(signal_t fs) noexcept {
+    this->l.reset(fs);
+    this->r.reset(fs);
+    this->update();
+  }
+};
 } // namespace NtFx

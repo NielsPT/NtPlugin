@@ -35,7 +35,7 @@
 #include <cstddef>
 #include <string>
 
-struct ntMultiband3 final : public NtFx::Plugin {
+struct ntMultiband3 : public NtFx::Plugin {
   enum Bands { hi, mid, lo, n };
   static constexpr std::array<std::string, Bands::n> bandNames = {
     "High", "Mid", "Low"
@@ -172,7 +172,7 @@ struct ntMultiband3 final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     if (this->bypassEnable) { return x; }
     std::array<stereo_t, 3> xComp;
     xComp[Bands::hi]  = this->hiFlt.process(x);
@@ -209,7 +209,7 @@ struct ntMultiband3 final : public NtFx::Plugin {
     return y;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     this->hiFlt.fc_hz    = this->xOverHi_hz;
     this->hiMidFlt.fc_hz = this->xOverHi_hz;
     this->loMidFlt.fc_hz = this->xOverLo_hz;
@@ -226,8 +226,7 @@ struct ntMultiband3 final : public NtFx::Plugin {
     this->_updateMutes();
   }
 
-  void reset(signal_t fs) noexcept override {
-    this->_fs = fs;
+  void reset(signal_t fs) noexcept {
     this->hiFlt.reset(fs);
     this->hiMidFlt.reset(fs);
     this->loMidFlt.reset(fs);

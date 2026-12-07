@@ -34,14 +34,15 @@
 namespace NtFx {
 
 template <double tRmsMax_ms>
-struct ShortRmsSensorMono final : public ComponentBase<signal_t> {
+struct ShortRmsSensorMono {
   constexpr static const int nDlMax = int(tRmsMax_ms * 192.0 * 8.0);
   std::array<signal_t, nDlMax> _dl;
+  signal_t _fs { 1 };
   signal_t tRms_ms { 0 };
   signal_t _acc { 0 };
   int _i { 0 };
   int _n { 1 };
-  signal_t process(signal_t x) noexcept override {
+  signal_t process(signal_t x) noexcept {
     this->processDelayLine(x);
     return this->getRms();
   }
@@ -56,7 +57,7 @@ struct ShortRmsSensorMono final : public ComponentBase<signal_t> {
     auto tmp = gcem::sqrt(signal_t(2.0) * this->_acc / signal_t(this->_n));
     return tmp;
   }
-  void update() noexcept override {
+  void update() noexcept {
     auto n = int(gcem::floor(this->tRms_ms * 0.001 * this->_fs));
     if (n == this->_n) { return; }
     this->_n = n;
@@ -65,13 +66,17 @@ struct ShortRmsSensorMono final : public ComponentBase<signal_t> {
     this->_acc = 0;
     std::fill(this->_dl.begin(), this->_dl.end(), 0);
   }
+  void reset(signal_t fs) {
+    this->_fs = fs;
+    this->update();
+  }
 };
 
 template <double tRmsMax_ms>
 struct ShortRmsSensorStereo
     : public StereoComponent<signal_t, ShortRmsSensorMono<tRmsMax_ms>> {
   signal_t t_ms { 0 };
-  void update() noexcept override {
+  void update() noexcept {
     this->l.tRms_ms = this->t_ms;
     this->r.tRms_ms = this->t_ms;
     this->l.update();
@@ -102,7 +107,7 @@ using ShortRmsSensor = ShortRmsSensorStereo<t_ms>;
 //  * 192 * 8)
 //  */
 // template <int maxT_ms = 1000, int maxSampleDLineLen = 192 * 8>
-// struct LongRmsSensorMono : public ComponentBase<Mono<signal_t>> {
+// struct LongRmsSensorMono {
 //   std::array<signal_t, maxSampleDLineLen> sampleDLine; ///< Sample delay
 //   line. std::array<signal_t, maxT_ms> msDLine; ///< Millisecond delay line.
 //   signal_t sampleAccum { 0 }; ///< Accumulator for current sample values.
@@ -122,7 +127,7 @@ using ShortRmsSensor = ShortRmsSensorStereo<t_ms>;
 //    * @param x The input signal value
 //    * @return The current RMS value
 //    */
-//   Mono<signal_t> process(Mono<signal_t> x) noexcept override {
+//   Mono<signal_t> process(Mono<signal_t> x) noexcept {
 //     this->processDelayLine(x.l);
 //     return this->getRms();
 //   }
@@ -154,7 +159,7 @@ using ShortRmsSensor = ShortRmsSensorStereo<t_ms>;
 //    * This method resets the accumulators and delay lines if the resetAccums
 //    * flag is set.
 //    */
-//   void update() noexcept override {
+//   void update() noexcept {
 //     if (this->t_ms == this->msDLineLen) { return; }
 //     this->resetAccums();
 //   }
@@ -177,7 +182,7 @@ using ShortRmsSensor = ShortRmsSensorStereo<t_ms>;
 //    *
 //    * @param fs The new sample rate in Hz
 //    */
-//   void reset(signal_t fs) noexcept override {
+// void reset(signal_t fs) noexcept {
 //     this->_fs            = fs;
 //     this->sampleDLineLen = int(fs / 1000.0);
 //     this->resetAccums();
@@ -227,7 +232,7 @@ using ShortRmsSensor = ShortRmsSensorStereo<t_ms>;
 //   Audio getRms() const noexcept {
 //     return { this->l.getRms(), this->r.getRms() };
 //   }
-//   void update() noexcept override {
+//   void update() noexcept {
 //     this->l.t_ms = this->t_ms;
 //     this->r.t_ms = this->t_ms;
 //     this->l.update();

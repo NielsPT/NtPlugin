@@ -24,7 +24,7 @@
  */
 
 #include "lib/Audio.h"
-#include "lib/Component.h"
+
 #include "lib/FirstOrder.h"
 #include "lib/gcem.h"
 #include "lib/utils.h"
@@ -33,7 +33,7 @@
 
 namespace NtFx {
 template <size_t nStages = 8>
-struct Tilt : public ComponentBase<stereo_t> {
+struct Tilt {
   std::array<NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::lpfZero>,
       nStages>
       filters;
@@ -62,7 +62,7 @@ struct Tilt : public ComponentBase<stereo_t> {
     }
     return corr_lin;
   }
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     auto tmp = x;
     for (size_t i = 0; i < nStages; i++) {
       auto yLpf = filters[i].process(tmp);
@@ -70,13 +70,12 @@ struct Tilt : public ComponentBase<stereo_t> {
     }
     return tmp * gain_lin;
   }
-  void update() noexcept override {
+  void update() noexcept {
     this->a_lin    = invDb(-this->tilt_db * 3 / nStages) - 1;
     this->gain_lin = invDb(this->tilt_db * 3 / 2) * calcCorr();
     for (size_t i = 0; i < nStages; i++) { filters[i].update(); }
   }
-  void reset(signal_t fs) noexcept override {
-    this->_fs    = fs;
+  void reset(signal_t fs) noexcept {
     signal_t fLo = 20;   // this->_fs / 8000;
     signal_t fHi = 20e3; // this->_fs / 2;
     auto freqs =

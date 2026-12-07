@@ -29,12 +29,13 @@
 #include "lib/gcem.h"
 #include <cstddef>
 
-struct ntAdaptiveDeEsser final : public NtFx::Plugin {
+struct ntAdaptiveDeEsser : public NtFx::Plugin {
   enum Order { e_first, e_second };
   NtFx::Delay::Short<10.0> dl;
   NtFx::AdaptiveDeEssSc sc;
   NtFx::DynamicFilter::ShelfFixedPoles<> shelf2nd;
   NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::hpf> hpf1st;
+  signal_t _fs { 1 };
   signal_t red_p { 100 };
   signal_t red_lin { 1 };
   Order order { e_second };
@@ -157,7 +158,7 @@ struct ntAdaptiveDeEsser final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     auto yDl = this->dl.process(x);
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
@@ -184,8 +185,7 @@ struct ntAdaptiveDeEsser final : public NtFx::Plugin {
     return y;
   }
 
-  void update() noexcept override {
-
+  void update() noexcept {
     if (this->linkParams) {
       this->deactivateParameter("Attack");
       this->deactivateParameter("LF peak hold");
@@ -230,7 +230,7 @@ struct ntAdaptiveDeEsser final : public NtFx::Plugin {
     this->dl.update();
   }
 
-  void reset(signal_t fs) noexcept override {
+  void reset(signal_t fs) noexcept {
     this->_fs = fs;
     this->dl.reset(fs);
     this->sc.reset(fs);

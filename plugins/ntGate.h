@@ -27,7 +27,7 @@
 #include "lib/GateSc.h"
 #include "lib/Plugin.h"
 
-struct ntGate final : public NtFx::Plugin {
+struct ntGate : public NtFx::Plugin {
   enum ScMode { internal, external, ignore };
   NtFx::Gate::Sc sc;
   NtFx::Gate::Sc scHf;
@@ -176,7 +176,7 @@ struct ntGate final : public NtFx::Plugin {
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     auto xDl = dl.process(x);
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
@@ -214,7 +214,7 @@ struct ntGate final : public NtFx::Plugin {
     return y;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     if (this->hfAccelEnable) {
       this->activateParameter("Xover");
       this->activateParameter("HF Hold");
@@ -255,8 +255,7 @@ struct ntGate final : public NtFx::Plugin {
     this->scHf.update();
   }
 
-  void reset(signal_t fs) noexcept override {
-    this->_fs = fs;
+  void reset(signal_t fs) noexcept {
     this->dl.reset(fs);
     this->sc.reset(fs);
     this->scHf.reset(fs);

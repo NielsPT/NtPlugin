@@ -13,24 +13,28 @@ int main() {
   std::array<double, n> gains { 0.125, 0.25, 0.5, 0.707 };
   // for (size_t i = 0; i < n; i++) {
   //   filters[i] =
-  //       std::make_unique<NtFx::DynamicFilter::ShelfFixedZeros<Audio>>();
+  //       std::make_unique<NtFx::DynamicFilter::ShelfFixedZeros<stereo_t>>();
   //   filters[i]->gain_lin = gains[i];
   //   auto x               = filters[i].get();
   //   NTFX_ADD_TEST_PTR(set, x, "impulse");
   // }
-  filters[0] = std::make_unique<NtFx::DynamicFilter::ShelfFixedZeros<Audio>>();
+  filters[0] =
+      std::make_unique<NtFx::DynamicFilter::ShelfFixedZeros<stereo_t>>();
   filters[0]->gain_lin = gains[0];
   auto minus18dB       = filters[0].get();
   NTFX_ADD_TEST_PTR(set, minus18dB, "impulse");
-  filters[1] = std::make_unique<NtFx::DynamicFilter::ShelfFixedZeros<Audio>>();
+  filters[1] =
+      std::make_unique<NtFx::DynamicFilter::ShelfFixedZeros<stereo_t>>();
   filters[1]->gain_lin = gains[1];
   auto minus12dB       = filters[1].get();
   NTFX_ADD_TEST_PTR(set, minus12dB, "impulse");
-  filters[2] = std::make_unique<NtFx::DynamicFilter::ShelfFixedZeros<Audio>>();
+  filters[2] =
+      std::make_unique<NtFx::DynamicFilter::ShelfFixedZeros<stereo_t>>();
   filters[2]->gain_lin = gains[2];
   auto minus6dB        = filters[2].get();
   NTFX_ADD_TEST_PTR(set, minus6dB, "impulse");
-  filters[3] = std::make_unique<NtFx::DynamicFilter::ShelfFixedZeros<Audio>>();
+  filters[3] =
+      std::make_unique<NtFx::DynamicFilter::ShelfFixedZeros<stereo_t>>();
   filters[3]->gain_lin = gains[3];
   auto minus3dB        = filters[3].get();
   NTFX_ADD_TEST_PTR(set, minus3dB, "impulse");
@@ -61,7 +65,7 @@ int main() {
   NTFX_ADD_TEST(set, bell3, "impulse");
 
   // auto _fixedZeros =
-  //     std::make_unique<NtFx::DynamicFilter::ShelfFixedZeros<Audio>>();
+  //     std::make_unique<NtFx::DynamicFilter::ShelfFixedZeros<stereo_t>>();
   // auto& fixedZeros    = *_fixedZeros;
   // fixedZeros.gain_lin = 0.25;
   // NTFX_ADD_TEST(set, fixedZeros, "impulse");

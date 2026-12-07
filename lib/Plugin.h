@@ -22,7 +22,7 @@
  */
 
 #include "lib/Audio.h"
-#include "lib/Component.h"
+
 #include "lib/UiSpec.h"
 #include "lib/utils.h"
 
@@ -40,7 +40,7 @@ namespace NtFx {
  *
  * @tparam signal_t Basic datatype for audio signal.
  */
-struct Plugin : public ComponentBase<stereo_t> {
+struct Plugin {
   Plugin()                    = default;
   Plugin(Plugin&&)            = delete;
   Plugin(Plugin&)             = delete;

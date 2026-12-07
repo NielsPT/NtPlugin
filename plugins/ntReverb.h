@@ -9,7 +9,7 @@
 #include "lib/utils.h"
 #include <cstddef>
 
-struct ntReverb final : public NtFx::Plugin {
+struct ntReverb : public NtFx::Plugin {
   static constexpr size_t nLate        = 32;
   static constexpr size_t nEarly       = 16;
   static constexpr double tEarlyMax_ms = 500;
@@ -83,25 +83,25 @@ struct ntReverb final : public NtFx::Plugin {
     this->primaryKnobs = {
       { &this->tail.t60_s, "Time", " s", 0.2, 20, 2 },
     };
-    this->tail.gDamp_db    = 0.8;
-    this->early.tEnd_ms    = 160;
-    this->tail.tBegin_ms   = 11;
-    this->tail.tEnd_ms     = 130;
-    this->lpf.fc_hz        = 20e3;
-    this->hpf.fc_hz        = 20;
-    this->early.decayDepth = 0.7;
-    this->lpf.fc_hz        = 6e3;
-    this->tail.fDamp       = 2e3;
-    this->dlPreEarly.t_ms  = 20;
-    this->dlPreTail.t_ms   = 40;
-
+    this->tail.gDamp_db     = 0.8;
+    this->early.tEnd_ms     = 160;
+    this->tail.tBegin_ms    = 11;
+    this->tail.tEnd_ms      = 130;
+    this->lpf.fc_hz         = 20e3;
+    this->hpf.fc_hz         = 20;
+    this->early.decayDepth  = 0.7;
+    this->lpf.fc_hz         = 6e3;
+    this->tail.fDamp        = 2e3;
+    this->dlPreEarly.t_ms   = 20;
+    this->dlPreTail.t_ms    = 40;
+    this->tail.mod.fMod_hz  = 2;
     this->uiSpec.nGroupRows = 4;
     this->uiSpec.knobWidth  = 200;
     this->uiSpec.maxColumns = 1;
     this->updateDefaults();
   }
 
-  stereo_t process(stereo_t x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     this->updatePeakLevel(0, x);
     if (this->bypassEnable) {
       this->updatePeakLevel(1, x);
@@ -128,7 +128,7 @@ struct ntReverb final : public NtFx::Plugin {
     }
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     conformBeginEnd(this->tail);
     conformBeginEnd(this->early);
     this->gEarly_lin = NtFx::invDb(this->gEarly_db);
@@ -143,15 +143,14 @@ struct ntReverb final : public NtFx::Plugin {
     this->tailClip.update();
   }
 
-  void reset(signal_t fs) noexcept override {
-    this->_fs = fs;
+  void reset(signal_t fs) noexcept {
     this->tail.reset(fs);
     this->early.reset(fs);
     this->dlPreEarly.reset(fs);
     this->dlPreTail.reset(fs);
     this->lpf.reset(fs);
     this->hpf.reset(fs);
-    this->tailClip.reset(fs);
+    // this->tailClip.reset(fs);
     this->update();
   }
 };

@@ -1,27 +1,26 @@
 
 #include "lib/Audio.h"
-#include "lib/Component.h"
+
 #include "lib/ComponentTest.h"
 #include "lib/Tilt.h"
 #include "plugins/ntTilt.h"
 #include <memory>
 #include <string>
 
-struct EmphDeemph final : public NtFx::ComponentBase<Audio> {
+struct EmphDeemph {
   NtFx::Tilt<> emph;
   NtFx::Tilt<> deemph;
   signal_t corr_lin { 1 };
-  Audio process(Audio x) noexcept override {
+  stereo_t process(stereo_t x) noexcept {
     return this->deemph.process(this->emph.process(x)) * this->corr_lin;
   }
 
-  void update() noexcept override {
+  void update() noexcept {
     this->deemph.tilt_db = -this->emph.tilt_db;
     this->emph.update();
     this->deemph.update();
   }
-  void reset(signal_t fs) noexcept override {
-    this->_fs = fs;
+  void reset(signal_t fs) noexcept {
     this->emph.reset(fs);
     this->deemph.reset(fs);
     this->update();

@@ -22,7 +22,7 @@
  */
 
 #include "lib/Audio.h"
-#include "lib/Component.h"
+
 #include "lib/SoftClip.h"
 #include "lib/Tilt.h"
 #include <cstddef>
@@ -106,13 +106,15 @@ namespace Generator {
     return T(KISS() - (uintMax >> 1)) / T(uintMax) * 2 - 1;
   }
 
-  struct WhiteNoise final : public ComponentBase<stereo_t> {
-    stereo_t process(stereo_t x = 0) noexcept override {
+  struct WhiteNoise {
+    stereo_t process(stereo_t x = 0) noexcept {
       return { rand<signal_t>(), rand<signal_t>() };
     }
+    void update() noexcept { }
+    void reset(signal_t fs) noexcept { }
   };
 
-  struct FilteredWhiteNoise : public ComponentBase<stereo_t> {
+  struct FilteredWhiteNoise {
     FirstOrder::Filter<FirstOrder::Shape::lpfZero> lpf;
     FirstOrder::Filter<FirstOrder::Shape::hpf> hpf;
     FilteredWhiteNoise() {
@@ -124,32 +126,32 @@ namespace Generator {
     virtual ~FilteredWhiteNoise()                            = default;
     FilteredWhiteNoise& operator=(FilteredWhiteNoise const&) = default;
     FilteredWhiteNoise& operator=(FilteredWhiteNoise&&)      = default;
-    stereo_t process(stereo_t x = 0) noexcept override {
+    stereo_t process(stereo_t x = 0) noexcept {
       return this->lpf.process(
           this->hpf.process({ rand<signal_t>(), rand<signal_t>() }));
     }
-    void update() noexcept override {
+    void update() noexcept {
       this->lpf.update();
       this->hpf.update();
     }
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->lpf.reset(fs);
       this->hpf.reset(fs);
     }
   };
 
-  struct PinkNoise final : public ComponentBase<stereo_t> {
+  struct PinkNoise {
     Tilt<> tilt;
     Clip::Hard clip;
     PinkNoise() { this->tilt.tilt_db = -10; }
-    stereo_t process(stereo_t x = 0) noexcept override {
+    stereo_t process(stereo_t x = 0) noexcept {
       return clip.process(tilt.process({ rand<signal_t>(), rand<signal_t>() }));
     }
-    void update() noexcept override { this->tilt.update(); }
-    void reset(signal_t fs) noexcept override { this->tilt.reset(fs); }
+    void update() noexcept { this->tilt.update(); }
+    void reset(signal_t fs) noexcept { this->tilt.reset(fs); }
   };
 
-  struct FilteredPinkNoise final : public ComponentBase<stereo_t> {
+  struct FilteredPinkNoise {
     Tilt<> tilt;
     FirstOrder::Filter<FirstOrder::Shape::lpfZero> lpf;
     FirstOrder::Filter<FirstOrder::Shape::hpf> hpf;
@@ -158,73 +160,72 @@ namespace Generator {
       this->hpf.fc_hz    = 20;
       this->tilt.tilt_db = -10;
     }
-    stereo_t process(stereo_t x = 0) noexcept override {
+    stereo_t process(stereo_t x = 0) noexcept {
       return this->lpf.process(this->hpf.process(
           this->tilt.process({ rand<signal_t>(), rand<signal_t>() })));
     }
-    void update() noexcept override {
+    void update() noexcept {
       this->lpf.update();
       this->hpf.update();
       this->tilt.update();
     }
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->lpf.reset(fs);
       this->hpf.reset(fs);
       this->tilt.reset(fs);
     }
   };
 
-  struct Sin final : public ComponentBase<stereo_t> {
+  struct Sin {
+    signal_t _fs { 1 };
     signal_t f_hz { 1e3 };
     signal_t ph_rad { 0 };
     size_t _i { 0 };
     size_t _n { 1 };
     signal_t _w { 0 };
-    stereo_t process(stereo_t x = 0) noexcept override {
+    stereo_t process(stereo_t x = 0) noexcept {
       auto w = this->_w * signal_t(this->_i++) + this->ph_rad;
       return gcem::sin(w);
     }
-    void update() noexcept override {
+    void update() noexcept {
       this->_n = size_t(this->_fs / this->f_hz);
       this->_w = 2 * NTFX_PI * this->f_hz / this->_fs;
     }
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->_fs = fs;
       this->update();
     }
   };
 
-  struct Saw final : public ComponentBase<stereo_t> {
+  struct Saw {
+    signal_t _fs { 1 };
     signal_t f_hz { 1e3 };
     signal_t ph_rad { 0 };
     size_t _i { 0 };
     signal_t _w { 0 };
-    stereo_t process(stereo_t) noexcept override {
+    stereo_t process(stereo_t) noexcept {
       auto w = this->_w * signal_t(this->_i++) + this->ph_rad;
       return saw(w);
     }
-    void update() noexcept override {
-      this->_w = 2 * NTFX_PI * this->f_hz / this->_fs;
-    }
-    void reset(signal_t fs) noexcept override {
+    void update() noexcept { this->_w = 2 * NTFX_PI * this->f_hz / this->_fs; }
+    void reset(signal_t fs) noexcept {
       this->_fs = fs;
       this->update();
     }
   };
 
-  struct Square final : public ComponentBase<stereo_t> {
+  struct Square {
+    signal_t _fs { 1 };
     signal_t f_hz { 1e3 };
     signal_t ph_rad { 0 };
     size_t _i { 0 };
     signal_t _w { 0 };
-    stereo_t process(stereo_t) noexcept override {
+    stereo_t process(stereo_t) noexcept {
       auto w = this->_w * signal_t(this->_i++) + this->ph_rad;
       return square(w);
     }
-    void update() noexcept override {
-      this->_w = 2 * NTFX_PI * this->f_hz / this->_fs;
-    }
-    void reset(signal_t fs) noexcept override {
+    void update() noexcept { this->_w = 2 * NTFX_PI * this->f_hz / this->_fs; }
+    void reset(signal_t fs) noexcept {
       this->_fs = fs;
       this->update();
     }

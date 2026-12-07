@@ -21,7 +21,7 @@
 #pragma once
 
 #include "lib/Audio.h"
-#include "lib/Component.h"
+
 #include "lib/PeakSensor.h"
 #include "lib/RmsSensor.h"
 #include "lib/gcem.h"
@@ -52,7 +52,8 @@ namespace Comp {
   };
 
   template <typename t_sensorType, bool t_linDomain>
-  struct SideChain : public ComponentBase<stereo_t> {
+  struct SideChain {
+    signal_t _fs { 1 };
     t_sensorType sensor;                ///< Peak sensor for stereo signals
     ScSettings settings;                ///< Side chain settings
     signal_t thresh_lin  = signal_t(1); ///< Threshold in linear domain
@@ -73,7 +74,7 @@ namespace Comp {
      * @param x Input stereo signal
      * @return Gain reduction in linear domain.
      */
-    stereo_t process(stereo_t x) noexcept override {
+    stereo_t process(stereo_t x) noexcept {
       auto ySens = this->sensor.process(x);
       // ensureFinite(this->stateFilter);
       stereo_t y;
@@ -99,7 +100,7 @@ namespace Comp {
     /**
      * @brief Update component coefficients.
      */
-    void update() noexcept override {
+    void update() noexcept {
       this->alphaAtt =
           gcem::exp(signal_t(-2200.0) / (this->settings.tAtt_ms * this->_fs));
       this->alphaRel =
@@ -126,7 +127,7 @@ namespace Comp {
      * @brief Reset component with new sample rate
      * @param fs Sample rate in Hz
      */
-    void reset(signal_t fs) noexcept override {
+    void reset(signal_t fs) noexcept {
       this->sensor.reset(fs);
       this->_fs = fs;
       this->update();

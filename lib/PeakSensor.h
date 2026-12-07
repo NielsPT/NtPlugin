@@ -40,7 +40,8 @@ namespace NtFx {
  *
  * @tparam signal_t The type of the audio signal (e.g., float, double).
  */
-struct PeakSensorMono : public ComponentBase<signal_t> {
+struct PeakSensorMono {
+  signal_t _fs { 1 };
   signal_t tRel_ms { 0 }; ///< Time constant for peak detection in milliseconds.
   signal_t _alpha { 0 };  ///< Smoothing factor for the peak detection.
   signal_t _state { 0 };  ///< Internal state of the peak sensor.
@@ -54,7 +55,7 @@ struct PeakSensorMono : public ComponentBase<signal_t> {
    * @param x The input signal sample.
    * @return The detected peak amplitude.
    */
-  signal_t process(signal_t x) noexcept override {
+  signal_t process(signal_t x) noexcept {
     return this->_peakSensor(this->_alpha, this->_state, x);
   }
 
@@ -64,11 +65,11 @@ struct PeakSensorMono : public ComponentBase<signal_t> {
    * This method recalculates the smoothing factor (alpha) based on the current
    * time constant (tPeak_ms) and sample rate (fs).
    */
-  void update() noexcept override {
+  void update() noexcept {
     this->_alpha = gcem::exp(signal_t(-2200.0) / (this->tRel_ms * this->_fs));
   }
 
-  void reset(signal_t fs) noexcept override {
+  void reset(signal_t fs) noexcept {
     this->_fs    = fs;
     this->_alpha = 0;
     this->_state = 0;
@@ -110,7 +111,7 @@ struct PeakSensorMono : public ComponentBase<signal_t> {
  */
 struct PeakSensorStereo : public StereoComponent<signal_t, PeakSensorMono> {
   signal_t tRel_ms { 0 };
-  void update() noexcept override {
+  void update() noexcept {
     this->l.tRel_ms = this->tRel_ms;
     this->r.tRel_ms = this->tRel_ms;
     this->l.update();
@@ -143,7 +144,7 @@ struct PeakHoldSensorMono : public PeakSensorMono {
    * @param x Input.
    * @return signal_t Sensor output.
    */
-  signal_t process(signal_t x) noexcept override {
+  signal_t process(signal_t x) noexcept {
     auto _x = this->_peakSensor(this->_alpha, this->_state, x);
 
     this->_dl[this->_idx++] = _x;
@@ -165,7 +166,7 @@ struct PeakHoldSensorMono : public PeakSensorMono {
    * @brief Calculates coefficients.
    *
    */
-  void update() noexcept override {
+  void update() noexcept {
     this->_nHold = int(this->tHold_ms * this->_fs / signal_t(1000.0));
     this->_nHold =
         (this->_nHold >= delayLineLength ? delayLineLength - 1 : this->_nHold);
@@ -178,7 +179,7 @@ struct PeakHoldSensorStereo
     : public StereoComponent<signal_t, PeakHoldSensorMono<delayLineLength>> {
   signal_t tRel_ms { 0 };
   signal_t tHold_ms { 0 };
-  void update() noexcept override {
+  void update() noexcept {
     this->l.tRel_ms  = this->tRel_ms;
     this->r.tRel_ms  = this->tRel_ms;
     this->l.tHold_ms = this->tHold_ms;
