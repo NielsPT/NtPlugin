@@ -43,7 +43,7 @@ struct ntDeEsser : public NtFx::Plugin {
   bool bypassEnable { false };
   bool scListenEnable { false };
   ntDeEsser() {
-    this->primaryKnobs = {
+    this->layout.primaryKnobs = {
       {
           .p_val    = &this->fc_hz,
           .name     = "Frequency",
@@ -67,7 +67,7 @@ struct ntDeEsser : public NtFx::Plugin {
           .maxVal = 100,
       },
     };
-    this->secondaryKnobs = {
+    this->layout.secondaryKnobs = {
       {
           .p_val  = &this->q,
           .name   = "Q",
@@ -91,19 +91,19 @@ struct ntDeEsser : public NtFx::Plugin {
           .midPoint = 10.0,
       },
     };
-    this->radioButtons = {
+    this->layout.radioButtons = {
       {
           .p_val   = (int*)&this->mode,
           .name    = "Mode",
           .options = { "Bell", "Shelf", "Wideband" },
       },
     };
-    this->toggles = {
+    this->layout.toggles = {
       { .p_val = &this->scListenEnable, .name = "SC Listen" },
       { .p_val = &this->sc.settings.linkEnable, .name = "Link" },
       { .p_val = &this->bypassEnable, .name = "Bypass" },
     };
-    this->meters.push_back({
+    this->layout.meters.push_back({
         .name     = "GR",
         .dbPrDot  = 1,
         .invert   = true,
@@ -176,6 +176,5 @@ struct ntDeEsser : public NtFx::Plugin {
     this->scBpf.reset(fs);
     this->bpf.reset(fs);
     this->dl.reset(fs);
-    this->update();
   }
 };

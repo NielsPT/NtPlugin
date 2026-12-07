@@ -127,9 +127,9 @@ struct {plugin}  : public NtFx::Plugin {{
   bool bypassEnable {{ false }};
 
   {plugin}() {{
-    this->primaryKnobs = {{
+    this->layout.primaryKnobs = {{
     }};
-    this->toggles = {{
+    this->layout.toggles = {{
       {{ .p_val = &this->bypassEnable, .name = "Bypass" }},
     }};
     this->updateDefaults();

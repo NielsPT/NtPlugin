@@ -21,6 +21,7 @@ int main() {
       std::make_unique<NtFx::Delay::ShortGlided<50.0>>();
   auto& shortGlidedDelay = *shortGlidedDelayStorage;
   shortGlidedDelay.reset(NTFX_FS);
+  shortGlidedDelay.update();
   shortGlidedDelay.t_ms.ui = 15;
   for (int i = 0; i < 9600; ++i) { shortGlidedDelay.process(0); }
   NTFX_ADD_TEST(set, shortGlidedDelay, "impulse");
@@ -30,6 +31,7 @@ int main() {
       std::make_unique<NtFx::Delay::LongGlided<80.0>>();
   auto& longGlidedDelay = *longGlidedDelayStorage;
   longGlidedDelay.reset(NTFX_FS);
+  longGlidedDelay.update();
   longGlidedDelay.t_ms.ui = 40;
   for (int i = 0; i < 9600; ++i) { longGlidedDelay.process(0); }
   NTFX_ADD_TEST(set, longGlidedDelay, "impulse");

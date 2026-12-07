@@ -54,7 +54,7 @@ struct ntCompressor : public NtFx::Plugin {
   stereo_t fbState { signal_t(0.0) };
 
   ntCompressor() {
-    this->primaryKnobs = {
+    this->layout.primaryKnobs = {
       {
           .p_val  = &this->scSettings.thresh_db,
           .name   = "Threshold",
@@ -95,7 +95,7 @@ struct ntCompressor : public NtFx::Plugin {
       },
     };
 
-    this->secondaryKnobs = {
+    this->layout.secondaryKnobs = {
       {
           .p_val  = &this->scSettings.knee_db,
           .name   = "Knee",
@@ -148,30 +148,30 @@ struct ntCompressor : public NtFx::Plugin {
       },
     };
 
-    this->toggles = {
+    this->layout.toggles = {
       { .p_val = &this->scSettings.linkEnable, .name = "Link" },
       { .p_val = &this->scListenEnable, .name = "SC Listen" },
       { .p_val = &this->clip, .name = "Soft Clip" },
       { .p_val = &this->bypassEnable, .name = "Bypass" },
     };
 
-    this->radioButtons.push_back({
+    this->layout.radioButtons.push_back({
         .p_val   = (int*)&this->linEnable,
         .name    = "Domain",
         .options = { "dB", "Linear" },
     });
-    this->radioButtons.push_back({
+    this->layout.radioButtons.push_back({
         .p_val   = (int*)&this->rmsEnable,
         .name    = "Sensor",
         .options = { "Peak", "RMS" },
     });
-    this->radioButtons.push_back({
+    this->layout.radioButtons.push_back({
         .p_val   = (int*)&this->scMode,
         .name    = "Side Chain",
         .options = { "Normal", "Feedback", "External" },
     });
 
-    this->meters = {
+    this->layout.meters = {
       { .name = "IN", .dbPrDot = 4 /*, .addRms = true */ },
       { .name = "OUT", .dbPrDot = 4, .hasScale = true /*, .addRms = true */ },
       { .name = "GR", .dbPrDot = 2, .invert = true, .hasScale = true },
@@ -259,6 +259,5 @@ struct ntCompressor : public NtFx::Plugin {
     this->hpf.reset(fs);
     this->scTilt.reset(fs);
     this->dl.reset(fs);
-    this->update();
   }
 };

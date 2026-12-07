@@ -36,13 +36,13 @@ struct ntExciter : public NtFx::Plugin {
   bool bypassEnable { false };
 
   ntExciter() {
-    this->primaryKnobs = {
+    this->layout.primaryKnobs = {
       { &this->flt1.settings.fc_hz, "Frequency", " Hz", 20, 20e3, 2e3 },
       { &this->flt1.settings.q, "Q", "", 0.5, 10, 2 },
       { &this->clip.gain_db, "Drive", " dB", 0, 48 },
       { &this->gain_db, "Gain", " dB", 0, 18 },
     };
-    this->toggles = {
+    this->layout.toggles = {
       { &this->flt2Enable, "2nd Filter" },
       { .p_val = &this->bypassEnable, .name = "Bypass" },
     };
@@ -80,6 +80,5 @@ struct ntExciter : public NtFx::Plugin {
     this->flt1.reset(fs);
     this->flt2.reset(fs);
     this->clip.reset(fs);
-    this->update();
   }
 };

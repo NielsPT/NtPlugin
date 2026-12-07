@@ -237,6 +237,7 @@ struct ComponentTest {
     auto x = this->_readInput(stimulus);
     std::vector<Stereo<signal_t>> y;
     this->p_cut->reset(NTFX_FS);
+    this->p_cut->update();
     for (auto _x : x) { y.push_back(p_cut->process(_x)); }
     const auto yPath = "testWrapper/out/" + this->p_owner->name + SEPARATOR
         + this->objName + SEPARATOR + stimulus + SEPARATOR + "result.txt";

@@ -38,23 +38,23 @@ struct ntChorus : public NtFx::Plugin {
   bool bypassEnable { false };
 
   ntChorus() {
-    this->primaryKnobs = {
+    this->layout.primaryKnobs = {
       { &this->dlMod.fMod_hz.ui, "Rate", " Hz", this->dlMod.minRate_hz, 10, 1 },
       { &this->dlMod.depth_p, "Depth", " %", 0, 100 },
       { &this->dlWet.t_ms.ui, "Delay", " ms", 0, tWetDlMax_ms },
     };
-    this->secondaryKnobs = {
+    this->layout.secondaryKnobs = {
       { &this->dlMod.phaseMod_deg, "Mod phase", " deg", 0, 180 },
       { &this->hpf.fc_hz, "HPF", " Hz", 20, 20e3, 2e3 },
       { &this->lpf.fc_hz, "LPF", " Hz", 20, 20e3, 2e3 },
       { &this->mix.mix_p, "Dry Mix", " %", 0, 100 },
     };
-    this->toggles       = { { &this->bypassEnable, "Bypass" } };
-    this->dlWet.t_ms.ui = 10;
-    this->dlWet.t_ms.pr = 10;
-    this->hpf.fc_hz     = 200;
-    this->lpf.fc_hz     = 4000;
-    this->mix.mix_p     = 50;
+    this->layout.toggles = { { &this->bypassEnable, "Bypass" } };
+    this->dlWet.t_ms.ui  = 10;
+    this->dlWet.t_ms.pr  = 10;
+    this->hpf.fc_hz      = 200;
+    this->lpf.fc_hz      = 4000;
+    this->mix.mix_p      = 50;
     this->updateDefaults();
   }
 
@@ -87,6 +87,5 @@ struct ntChorus : public NtFx::Plugin {
     this->dlWet.reset(fs);
     this->hpf.reset(fs);
     this->lpf.reset(fs);
-    this->update();
   }
 };

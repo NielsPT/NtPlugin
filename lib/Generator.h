@@ -191,10 +191,7 @@ namespace Generator {
       this->_n = size_t(this->_fs / this->f_hz);
       this->_w = 2 * NTFX_PI * this->f_hz / this->_fs;
     }
-    void reset(signal_t fs) noexcept {
-      this->_fs = fs;
-      this->update();
-    }
+    void reset(signal_t fs) noexcept { this->_fs = fs; }
   };
 
   struct Saw {
@@ -208,10 +205,7 @@ namespace Generator {
       return saw(w);
     }
     void update() noexcept { this->_w = 2 * NTFX_PI * this->f_hz / this->_fs; }
-    void reset(signal_t fs) noexcept {
-      this->_fs = fs;
-      this->update();
-    }
+    void reset(signal_t fs) noexcept { this->_fs = fs; }
   };
 
   struct Square {
@@ -225,10 +219,7 @@ namespace Generator {
       return square(w);
     }
     void update() noexcept { this->_w = 2 * NTFX_PI * this->f_hz / this->_fs; }
-    void reset(signal_t fs) noexcept {
-      this->_fs = fs;
-      this->update();
-    }
+    void reset(signal_t fs) noexcept { this->_fs = fs; }
   };
 }
 }

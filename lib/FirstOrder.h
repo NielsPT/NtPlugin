@@ -80,7 +80,6 @@ namespace FirstOrder {
       this->_fs  = fs;
       this->_xn1 = 0;
       this->_yn1 = 0;
-      this->update();
     }
   };
 
@@ -100,10 +99,7 @@ namespace FirstOrder {
       this->_filter.fc_hz = this->fc_hz / gcem::sqrt(a);
       _filter.update();
     }
-    void reset(signal_t fs) noexcept {
-      _filter.reset(fs);
-      this->update();
-    }
+    void reset(signal_t fs) noexcept { _filter.reset(fs); }
   };
 
   template <class audio_t>
@@ -121,10 +117,7 @@ namespace FirstOrder {
       this->_filter.fc_hz = this->fc_hz * gcem::sqrt(a);
       _filter.update();
     }
-    void reset(signal_t fs) noexcept {
-      _filter.reset(fs);
-      this->update();
-    }
+    void reset(signal_t fs) noexcept { _filter.reset(fs); }
   };
 
   template <class audio_t>
@@ -156,7 +149,6 @@ namespace FirstOrder {
     void reset(signal_t fs) noexcept {
       this->_lpf.reset(fs);
       this->_hpf.reset(fs);
-      this->update();
     }
   };
 }

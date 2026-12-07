@@ -62,18 +62,18 @@ struct ntMultiband3 : public NtFx::Plugin {
   NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::lpf> hiMidFlt;
   NtFx::FirstOrder::Filter<NtFx::FirstOrder::Shape::hpf> hiFlt;
   ntMultiband3() {
-    this->uiSpec.maxColumns = 5;
-    this->uiSpec.maxRows    = Bands::n;
+    this->layout.spec.maxColumns = 5;
+    this->layout.spec.maxRows    = Bands::n;
 
     for (size_t i = 0; i < Bands::n; i++) {
-      this->primaryKnobs.push_back({
+      this->layout.primaryKnobs.push_back({
           .p_val  = &this->sc[i].settings.thresh_db,
           .name   = bandNames[i] + "_Threshold",
           .suffix = " dB",
           .minVal = -60,
           .maxVal = 0,
       });
-      this->primaryKnobs.push_back({
+      this->layout.primaryKnobs.push_back({
           .p_val    = &this->sc[i].settings.ratio,
           .name     = bandNames[i] + "_Ratio",
           .suffix   = "",
@@ -81,7 +81,7 @@ struct ntMultiband3 : public NtFx::Plugin {
           .maxVal   = 20.0,
           .midPoint = 2.0,
       });
-      this->primaryKnobs.push_back({
+      this->layout.primaryKnobs.push_back({
           .p_val    = &this->sc[i].settings.tAtt_ms,
           .name     = bandNames[i] + "_Attack",
           .suffix   = " ms",
@@ -89,7 +89,7 @@ struct ntMultiband3 : public NtFx::Plugin {
           .maxVal   = 50.0,
           .midPoint = 5,
       });
-      this->primaryKnobs.push_back({
+      this->layout.primaryKnobs.push_back({
           .p_val    = &this->sc[i].settings.tRel_ms,
           .name     = bandNames[i] + "_Release",
           .suffix   = " ms",
@@ -98,7 +98,7 @@ struct ntMultiband3 : public NtFx::Plugin {
           .midPoint = 100.0,
 
       });
-      this->primaryKnobs.push_back({
+      this->layout.primaryKnobs.push_back({
           .p_val  = &this->makeup_db[i],
           .name   = bandNames[i] + "_Makeup",
           .suffix = " dB",
@@ -106,7 +106,7 @@ struct ntMultiband3 : public NtFx::Plugin {
           .maxVal = 24.0,
       });
     }
-    this->secondaryKnobs = {
+    this->layout.secondaryKnobs = {
       {
           .p_val    = &this->xOverLo_hz,
           .name     = "Lo Xover",
@@ -131,44 +131,44 @@ struct ntMultiband3 : public NtFx::Plugin {
           .maxVal = 12,
       },
     };
-    this->toggles = {
+    this->layout.toggles = {
       { &this->linkEnable, "Link" },
       { &this->feedbackEnable, "Feedback" },
       { &this->bypassEnable, "Bypass" },
     };
-    this->toggleSets = {
+    this->layout.toggleSets = {
       { "Solo", { } },
       { "Mute", { } },
       { "Comp Off", { } },
     };
     for (size_t i = 0; i < Bands::n; i++) {
-      this->toggleSets[0].toggles.push_back({
+      this->layout.toggleSets[0].toggles.push_back({
           .p_val = &this->solos[i],
           .name  = bandNames[i],
       });
-      this->toggleSets[1].toggles.push_back({
+      this->layout.toggleSets[1].toggles.push_back({
           .p_val = &this->mutesUi[i],
           .name  = bandNames[i],
       });
-      this->toggleSets[2].toggles.push_back({
+      this->layout.toggleSets[2].toggles.push_back({
           .p_val = &this->compDisables[i],
           .name  = bandNames[i],
       });
     }
-    this->meters = {
+    this->layout.meters = {
       { .name = "IN", .decay_s = 0.75 /*, .addRms = true */ },
       { .name       = "OUT",
           .hasScale = true,
           .decay_s  = 0.75 /*, .addRms = true */ },
     };
     for (int i = Bands::n - 1; i >= 0; i--) {
-      this->meters.push_back({
+      this->layout.meters.push_back({
           .name    = bandNames[i],
           .dbPrDot = 1,
           .invert  = true,
       });
     }
-    this->meters[Bands::n - 1 + 2].hasScale = true;
+    this->layout.meters[Bands::n - 1 + 2].hasScale = true;
     this->updateDefaults();
   }
 
@@ -232,7 +232,6 @@ struct ntMultiband3 : public NtFx::Plugin {
     this->loMidFlt.reset(fs);
     this->loFlt.reset(fs);
     for (size_t i = 0; i < Bands::n; i++) { this->sc[i].reset(fs); }
-    this->update();
   }
 
   void _updateMutes() {

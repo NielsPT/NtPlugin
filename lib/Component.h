@@ -66,10 +66,7 @@ struct ComponentBase {
    *
    * @param fs Sample rate. If you need it for calculateCoeffs, store it.
    */
-  virtual void reset(signal_t fs) noexcept {
-    this->_fs = fs;
-    this->update();
-  }
+  virtual void reset(signal_t fs) noexcept { this->_fs = fs; }
 };
 
 /**
@@ -87,10 +84,7 @@ struct ComponentWrapper : public ComponentBase<stereo_t> {
     return { this->c->process(x) };
   }
   void update() noexcept override { this->c->update(); }
-  void reset(signal_t fs) noexcept override {
-    this->c->reset(fs);
-    this->update();
-  }
+  void reset(signal_t fs) noexcept override { this->c->reset(fs); }
 };
 
 /**
@@ -117,7 +111,6 @@ struct StereoComponent {
   void reset(signal_t fs) noexcept {
     this->l.reset(fs);
     this->r.reset(fs);
-    this->update();
   }
 };
 } // namespace NtFx

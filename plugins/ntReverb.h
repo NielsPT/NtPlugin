@@ -31,7 +31,7 @@ struct ntReverb : public NtFx::Plugin {
   bool bypassEnable { false };
 
   ntReverb() {
-    this->knobGroups = {
+    this->layout.knobGroups = {
       {
           "Early",
           {
@@ -80,24 +80,24 @@ struct ntReverb : public NtFx::Plugin {
               { &this->gDry_db, "Dry", " dB", -100, 0, -10 },
           } }
     };
-    this->primaryKnobs = {
+    this->layout.primaryKnobs = {
       { &this->tail.t60_s, "Time", " s", 0.2, 20, 2 },
     };
-    this->tail.gDamp_db     = 0.8;
-    this->early.tEnd_ms     = 160;
-    this->tail.tBegin_ms    = 11;
-    this->tail.tEnd_ms      = 130;
-    this->lpf.fc_hz         = 20e3;
-    this->hpf.fc_hz         = 20;
-    this->early.decayDepth  = 0.7;
-    this->lpf.fc_hz         = 6e3;
-    this->tail.fDamp        = 2e3;
-    this->dlPreEarly.t_ms   = 20;
-    this->dlPreTail.t_ms    = 40;
-    this->tail.mod.fMod_hz  = 2;
-    this->uiSpec.nGroupRows = 4;
-    this->uiSpec.knobWidth  = 200;
-    this->uiSpec.maxColumns = 1;
+    this->tail.gDamp_db          = 0.8;
+    this->early.tEnd_ms          = 160;
+    this->tail.tBegin_ms         = 11;
+    this->tail.tEnd_ms           = 130;
+    this->lpf.fc_hz              = 20e3;
+    this->hpf.fc_hz              = 20;
+    this->early.decayDepth       = 0.7;
+    this->lpf.fc_hz              = 6e3;
+    this->tail.fDamp             = 2e3;
+    this->dlPreEarly.t_ms        = 20;
+    this->dlPreTail.t_ms         = 40;
+    this->tail.mod.fMod_hz       = 2;
+    this->layout.spec.nGroupRows = 4;
+    this->layout.spec.knobWidth  = 200;
+    this->layout.spec.maxColumns = 1;
     this->updateDefaults();
   }
 
@@ -151,6 +151,5 @@ struct ntReverb : public NtFx::Plugin {
     this->lpf.reset(fs);
     this->hpf.reset(fs);
     // this->tailClip.reset(fs);
-    this->update();
   }
 };

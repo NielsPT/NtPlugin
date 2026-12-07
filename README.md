@@ -434,8 +434,8 @@ enhirets from the `NtPlugin` base plugin. The available vectors are:
 - `primaryKnobs` contains the big knobs to be rendered in the main grid of the
   plugin. These are laid out on a grid automatically in the order they are
   defined. Adding an empty knob to `primaryKnob` like this:
-  `this->primaryKnobs.push_back({});` leaves an empty space in the grid, in
-  order to place the knobs where they are wanted. `uiSpec.maxRows` and
+  `this->layout.primaryKnobs.push_back({});` leaves an empty space in the grid,
+  in order to place the knobs where they are wanted. `uiSpec.maxRows` and
   `uiSpec.maxColumns` can be used to control the number of rows and columns.
   `p_val` of primary knobs must point to a `signal_t` value. If not, the
   parameter is seen as a dummy parameter.
@@ -465,7 +465,7 @@ enhirets from the `NtPlugin` base plugin. The available vectors are:
 Knobs can be added to the vectors `primaryKnobs` or `secondaryKnobs` like this:
 
 ```cpp
-this->primaryKnobs.push_back({
+this->layout.primaryKnobs.push_back({
   .p_val  = &this->mix_percent,
   .name   = "Mix",
   .suffix = " %",

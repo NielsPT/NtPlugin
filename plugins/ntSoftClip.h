@@ -38,20 +38,22 @@ struct ntSoftClip : public NtFx::Plugin {
   bool bypassEnable { false };
 
   ntSoftClip() {
-    this->primaryKnobs = {
+    this->layout.primaryKnobs = {
       { &this->preTilt.tilt_db, "Tilt", " dB/decade", -20, 20 },
       { &this->deemphHpf.fc_hz, "LF drive onset", " Hz", 20, 200 },
       { &this->gain_db, "Drive", " dB", -24, 24 },
       { &this->lpf.fc_hz, "LPF", " Hz", 20, 22e3, 2e3 },
     };
-    this->secondaryKnobs = { { &this->trim_db, "Trim", " dB", -24, 24 } };
-    this->toggles        = {
+    this->layout.secondaryKnobs = {
+      { &this->trim_db, "Trim", " dB", -24, 24 }
+    };
+    this->layout.toggles = {
       { &this->lpfEnable, "LPF enable" },
       // { &this->clip3.bypass1Enable, "HF bypass" },
       // { &this->clip3.bypass2Enable, "HHF bypass" },
       { &this->bypassEnable, "Bypass" },
     };
-    this->radioButtons = {
+    this->layout.radioButtons = {
       {
           (int*)&this->mode,
           "Mode",
@@ -152,6 +154,5 @@ struct ntSoftClip : public NtFx::Plugin {
     this->postTilt.reset(fs);
     this->preemphLpf.reset(fs);
     this->deemphHpf.reset(fs);
-    this->update();
   }
 };

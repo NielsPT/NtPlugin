@@ -17,23 +17,19 @@
  * Modified from JUCE template.
  **/
 
-#include "PluginProcessor.h"
-
-#include "PluginEditor.h"
-
+#include "Editor.h"
 #include "Meter.h"
+#include "Processor.h"
 #include "RadioButtons.h"
 #include "Toggle.h"
-#include "juce_core/juce_core.h"
-#include "lib/UiSpec.h"
-
 #include "juce_audio_processors/juce_audio_processors.h"
+#include "juce_core/juce_core.h"
 #include "juce_core/system/juce_PlatformDefs.h"
 #include "juce_events/juce_events.h"
 #include "juce_graphics/juce_graphics.h"
 #include "juce_gui_basics/juce_gui_basics.h"
+#include "lib/UiSpec.h"
 #include "utils.h"
-
 #include <cstddef>
 #include <filesystem>
 #include <memory>
@@ -158,19 +154,25 @@ int NtFx::RadioButtonSet::_s_id { 0 };
 
 Editor::Editor(Processor& p)
     : AudioProcessorEditor(&p), proc(p),
-      meters(proc.plug.uiSpec, proc.plug.meters), helpButton("?") {
+      meters(proc.plug.layout.spec, proc.plug.layout.meters), helpButton("?") {
   this->_updateColours();
-  for (auto& k : this->proc.plug.primaryKnobs) { this->_initPrimaryKnob(k); }
-  for (auto& k : this->proc.plug.secondaryKnobs) {
+  for (auto& k : this->proc.plug.layout.primaryKnobs) {
+    this->_initPrimaryKnob(k);
+  }
+  for (auto& k : this->proc.plug.layout.secondaryKnobs) {
     this->_initSecondaryKnob(k);
   }
-  for (size_t i = 0; i < this->proc.plug.knobGroups.size(); i++) {
-    this->_initKnobGroup(i, this->proc.plug.knobGroups[i]);
+  for (size_t i = 0; i < this->proc.plug.layout.knobGroups.size(); i++) {
+    this->_initKnobGroup(i, this->proc.plug.layout.knobGroups[i]);
   }
-  for (auto& t : this->proc.plug.toggles) { this->_makeToggle(t); }
-  for (auto& g : this->proc.plug.toggleSets) { this->_initToggleGroup(g); }
-  for (auto& d : this->proc.plug.dropdowns) { this->_initDropDown(d); }
-  for (auto& d : this->proc.plug.radioButtons) { this->_initRadioButton(d); }
+  for (auto& t : this->proc.plug.layout.toggles) { this->_makeToggle(t); }
+  for (auto& g : this->proc.plug.layout.toggleSets) {
+    this->_initToggleGroup(g);
+  }
+  for (auto& d : this->proc.plug.layout.dropdowns) { this->_initDropDown(d); }
+  for (auto& d : this->proc.plug.layout.radioButtons) {
+    this->_initRadioButton(d);
+  }
   for (auto& d : this->proc.titleBarSpec.dropdowns) {
     this->_initDropDown(d, true);
   }
@@ -189,7 +191,7 @@ Editor::Editor(Processor& p)
   this->helpButton.addListener(this);
   this->addAndMakeVisible(this->helpButton);
   this->addAndMakeVisible(this->meters);
-  this->startTimerHz(int(this->proc.plug.uiSpec.meterRefreshRate_hz));
+  this->startTimerHz(int(this->proc.plug.layout.spec.meterRefreshRate_hz));
   this->isInitialized = true;
   this->_updateUi();
 }
@@ -200,7 +202,8 @@ Editor::~Editor() {
   for (auto& slider : this->secondaryKnobs) { slider->setLookAndFeel(nullptr); }
 }
 
-void Editor::_initDropDown(NtFx::DropDownSpec& spec, bool addToTitleBar) {
+void Editor::_initDropDown(
+    NtFx::Layout::DropDownSpec& spec, bool addToTitleBar) {
   auto p_box = std::make_unique<juce::ComboBox>();
   p_box->setTitle(spec.name);
   for (size_t i = 0; i < spec.options.size(); i++) {
@@ -230,7 +233,7 @@ void Editor::_initDropDown(NtFx::DropDownSpec& spec, bool addToTitleBar) {
   }
 }
 
-void Editor::_initRadioButton(NtFx::RadioButtonSetSpec& spec) {
+void Editor::_initRadioButton(NtFx::Layout::RadioButtonSetSpec& spec) {
   auto group = this->_makeSmallToggleSet<NtFx::RadioButtonSet>(spec);
   for (size_t i = 0; i < spec.options.size(); i++) {
     this->toggleAttachments.emplace_back(
@@ -244,7 +247,7 @@ void Editor::_initRadioButton(NtFx::RadioButtonSetSpec& spec) {
   this->radioButtonLabels.push_back(std::move(p_label));
 }
 
-void Editor::_initToggleGroup(NtFx::ToggleSetSpec& r_spec) {
+void Editor::_initToggleGroup(NtFx::Layout::ToggleSetSpec& r_spec) {
   auto group = this->_makeSmallToggleSet<NtFx::ToggleSet>(r_spec);
   for (size_t i = 0; i < r_spec.toggles.size(); i++) {
     this->toggleAttachments.emplace_back(
@@ -260,7 +263,7 @@ void Editor::_initToggleGroup(NtFx::ToggleSetSpec& r_spec) {
 
 template <typename T, typename spec_t>
 std::unique_ptr<T> Editor::_makeSmallToggleSet(spec_t& r_spec) {
-  auto group = std::make_unique<T>(r_spec, this->proc.plug.uiSpec);
+  auto group = std::make_unique<T>(r_spec, this->proc.plug.layout.spec);
   group->setTitle(r_spec.name);
   group->setName(r_spec.name);
   group->addChangeListener(this);
@@ -269,7 +272,7 @@ std::unique_ptr<T> Editor::_makeSmallToggleSet(spec_t& r_spec) {
   return group;
 }
 
-void Editor::_initPrimaryKnob(NtFx::KnobSpec& r_spec) {
+void Editor::_initPrimaryKnob(NtFx::Layout::KnobSpec& r_spec) {
   auto name    = NtFx::spacesToUnderscores(r_spec.name);
   auto p_knob  = std::make_unique<juce::Slider>(name);
   auto p_label = this->_makeLabel(name);
@@ -278,7 +281,7 @@ void Editor::_initPrimaryKnob(NtFx::KnobSpec& r_spec) {
   this->primaryKnobLabels.push_back(std::move(p_label));
 }
 
-void Editor::_initSecondaryKnob(NtFx::KnobSpec& r_spec) {
+void Editor::_initSecondaryKnob(NtFx::Layout::KnobSpec& r_spec) {
   auto name    = NtFx::spacesToUnderscores(r_spec.name);
   auto p_knob  = std::make_unique<juce::Slider>(name);
   auto p_label = this->_makeLabel(name);
@@ -287,7 +290,8 @@ void Editor::_initSecondaryKnob(NtFx::KnobSpec& r_spec) {
   this->secondaryKnobLabels.push_back(std::move(p_label));
 }
 
-void Editor::_initKnobGroup(size_t iGroup, NtFx::KnobGroupSpec& r_spec) {
+void Editor::_initKnobGroup(
+    size_t iGroup, NtFx::Layout::KnobGroupSpec& r_spec) {
   this->knobGroups.push_back({ });
   this->groupKnobLabels.push_back({ });
   auto p_label = this->_makeLabel(r_spec.name);
@@ -297,9 +301,9 @@ void Editor::_initKnobGroup(size_t iGroup, NtFx::KnobGroupSpec& r_spec) {
   }
 }
 
-void Editor::_initGroupKnob(size_t iGroup, NtFx::KnobSpec& r_spec) {
+void Editor::_initGroupKnob(size_t iGroup, NtFx::Layout::KnobSpec& r_spec) {
   auto p_knob  = std::make_unique<juce::Slider>(NtFx::mangleName(
-      "kg", this->proc.plug.knobGroups[iGroup].name, r_spec.name));
+      "kg", this->proc.plug.layout.knobGroups[iGroup].name, r_spec.name));
   auto p_label = this->_makeLabel(r_spec.name);
   this->_initKnob(r_spec, p_knob);
   this->knobGroups[iGroup].push_back(std::move(p_knob));
@@ -307,7 +311,7 @@ void Editor::_initGroupKnob(size_t iGroup, NtFx::KnobSpec& r_spec) {
 }
 
 void Editor::_initKnob(
-    NtFx::KnobSpec& r_spec, std::unique_ptr<juce::Slider>& r_slider) {
+    NtFx::Layout::KnobSpec& r_spec, std::unique_ptr<juce::Slider>& r_slider) {
   if (!r_spec.p_val) { return; }
   r_slider->setLookAndFeel(&this->knobLookAndFeel);
   r_slider->setTextValueSuffix(r_spec.suffix);
@@ -325,14 +329,15 @@ void Editor::_initKnob(
   }
 }
 
-void Editor::_makeToggle(NtFx::ToggleSpec& r_spec) {
+void Editor::_makeToggle(NtFx::Layout::ToggleSpec& r_spec) {
   auto p_toggle =
       std::make_unique<NtFx::Toggle>(NtFx::spacesToUnderscores(r_spec.name));
   if (r_spec.p_val != nullptr) { this->_initToggle(p_toggle.get(), r_spec); }
   this->toggles.push_back(std::move(p_toggle));
 }
 
-void Editor::_initToggle(NtFx::Toggle* p_toggle, NtFx::ToggleSpec& r_spec) {
+void Editor::_initToggle(
+    NtFx::Toggle* p_toggle, NtFx::Layout::ToggleSpec& r_spec) {
   this->addAndMakeVisible(p_toggle);
   p_toggle->setClickingTogglesState(true);
   p_toggle->setToggleable(true);
@@ -351,8 +356,8 @@ void Editor::_initWindowSize() {
   this->_calcSliderRowsCols(this->primaryKnobs.size(),
       nRows,
       nCols,
-      size_t(this->proc.plug.uiSpec.maxRows),
-      size_t(this->proc.plug.uiSpec.maxColumns));
+      size_t(this->proc.plug.layout.spec.maxRows),
+      size_t(this->proc.plug.layout.spec.maxColumns));
   this->_initWindowWidth(int(nCols));
   this->_initWindowHeight(int(nRows));
 }
@@ -375,28 +380,28 @@ void Editor::_initWindowWidth(int nCols) {
   }
   titleBarWidth += pad * 2;
   float width = 0;
-  if (this->proc.plug.uiSpec.includeMeters) {
+  if (this->proc.plug.layout.spec.includeMeters) {
     width += this->meters.getMinimalWidth();
   }
-  if (this->proc.plug.radioButtons.size()
-      || this->proc.plug.toggleSets.size()) {
-    width += this->proc.plug.uiSpec.radioButtonAreaWidth;
+  if (this->proc.plug.layout.radioButtons.size()
+      || this->proc.plug.layout.toggleSets.size()) {
+    width += this->proc.plug.layout.spec.radioButtonAreaWidth;
   }
-  auto primKnobsWidth = float(nCols) * this->proc.plug.uiSpec.knobWidth;
-  primKnobsWidth += 2 * this->proc.plug.uiSpec.pad;
-  auto secKnobWidth = float(this->proc.plug.secondaryKnobs.size())
-          * this->proc.plug.uiSpec.secondaryKnobWidth
+  auto primKnobsWidth = float(nCols) * this->proc.plug.layout.spec.knobWidth;
+  primKnobsWidth += 2 * this->proc.plug.layout.spec.pad;
+  auto secKnobWidth = float(this->proc.plug.layout.secondaryKnobs.size())
+          * this->proc.plug.layout.spec.secondaryKnobWidth
       + 4.0f * this->_pad;
   this->knobGroupWidth = 0;
-  for (auto& g : this->proc.plug.knobGroups) {
-    if (int(g.primaryKnobs.size()) > this->proc.plug.uiSpec.nGroupRows) {
-      this->knobGroupWidth += this->proc.plug.uiSpec.groupWidth;
+  for (auto& g : this->proc.plug.layout.knobGroups) {
+    if (int(g.primaryKnobs.size()) > this->proc.plug.layout.spec.nGroupRows) {
+      this->knobGroupWidth += this->proc.plug.layout.spec.groupWidth;
     } else {
-      this->knobGroupWidth += this->proc.plug.uiSpec.groupWidth * 0.5f
-          + this->proc.plug.uiSpec.groupPad;
+      this->knobGroupWidth += this->proc.plug.layout.spec.groupWidth * 0.5f
+          + this->proc.plug.layout.spec.groupPad;
     }
   }
-  this->knobGroupWidth += 2 * this->proc.plug.uiSpec.groupPad;
+  this->knobGroupWidth += 2 * this->proc.plug.layout.spec.groupPad;
   auto mainAreaWidth = primKnobsWidth + this->knobGroupWidth;
   width += gcem::max(mainAreaWidth, secKnobWidth);
   this->unscaledWindowWidth = int(gcem::max(titleBarWidth, width));
@@ -404,34 +409,35 @@ void Editor::_initWindowWidth(int nCols) {
 
 void Editor::_initWindowHeight(int nRows) {
   auto height = 0.0f;
-  if (this->proc.plug.uiSpec.includeTitleBar) {
-    height += this->proc.plug.uiSpec.titleBarHeight;
+  if (this->proc.plug.layout.spec.includeTitleBar) {
+    height += this->proc.plug.layout.spec.titleBarHeight;
   }
-  auto primHeight = float(nRows) * this->proc.plug.uiSpec.knobWidth
-      * this->proc.plug.uiSpec.knobHeightRatio;
+  auto primHeight = float(nRows) * this->proc.plug.layout.spec.knobWidth
+      * this->proc.plug.layout.spec.knobHeightRatio;
   height += primHeight;
-  if (this->proc.plug.secondaryKnobs.size() != 0) {
-    height += this->proc.plug.uiSpec.secondaryKnobHeight;
+  if (this->proc.plug.layout.secondaryKnobs.size() != 0) {
+    height += this->proc.plug.layout.spec.secondaryKnobHeight;
   }
-  if (this->proc.plug.toggles.size() || this->proc.plug.dropdowns.size()) {
-    height += this->proc.plug.uiSpec.toggleHeight;
+  if (this->proc.plug.layout.toggles.size()
+      || this->proc.plug.layout.dropdowns.size()) {
+    height += this->proc.plug.layout.spec.toggleHeight;
   }
-  if (this->proc.plug.knobGroups.size()) {
-    height += this->proc.plug.uiSpec.labelHeight;
+  if (this->proc.plug.layout.knobGroups.size()) {
+    height += this->proc.plug.layout.spec.labelHeight;
     float heightLargestGroup { 0 };
-    for (auto& g : this->proc.plug.knobGroups) {
+    for (auto& g : this->proc.plug.layout.knobGroups) {
       auto n = int(g.primaryKnobs.size());
       float heightCurrGroup { 0 };
-      if (n <= this->proc.plug.uiSpec.nGroupRows) {
-        heightCurrGroup += (this->proc.plug.uiSpec.groupKnobHeight
-                               + this->proc.plug.uiSpec.groupPad)
+      if (n <= this->proc.plug.layout.spec.nGroupRows) {
+        heightCurrGroup += (this->proc.plug.layout.spec.groupKnobHeight
+                               + this->proc.plug.layout.spec.groupPad)
             * float(n);
       } else {
-        heightCurrGroup += (this->proc.plug.uiSpec.groupKnobHeight
-                               + this->proc.plug.uiSpec.groupPad)
+        heightCurrGroup += (this->proc.plug.layout.spec.groupKnobHeight
+                               + this->proc.plug.layout.spec.groupPad)
             * float(int(n / 2) + n % 2);
         if (!(n % 2)) {
-          heightCurrGroup += this->proc.plug.uiSpec.groupEvenColOffset;
+          heightCurrGroup += this->proc.plug.layout.spec.groupEvenColOffset;
         }
       }
       if (heightCurrGroup > heightLargestGroup) {
@@ -440,12 +446,12 @@ void Editor::_initWindowHeight(int nRows) {
     }
 
     float groupsHeight = heightLargestGroup;
-    groupsHeight += this->proc.plug.uiSpec.labelHeight;
-    groupsHeight += this->proc.plug.uiSpec.groupPad * 2;
+    groupsHeight += this->proc.plug.layout.spec.labelHeight;
+    groupsHeight += this->proc.plug.layout.spec.groupPad * 2;
     if (groupsHeight > primHeight) { height += groupsHeight - primHeight; }
   }
-  if (this->proc.plug.uiSpec.minWindowHeight > height) {
-    height = this->proc.plug.uiSpec.minWindowHeight;
+  if (this->proc.plug.layout.spec.minWindowHeight > height) {
+    height = this->proc.plug.layout.spec.minWindowHeight;
   }
   this->unscaledWindowHeight = int(height);
 }
@@ -481,13 +487,13 @@ void Editor::_calcSliderRowsCols(size_t nKnobs,
 }
 
 void Editor::paint(juce::Graphics& g) {
-  g.fillAll(juce::Colour(this->proc.plug.uiSpec.backgroundColour));
+  g.fillAll(juce::Colour(this->proc.plug.layout.spec.backgroundColour));
   g.setColour(juce::Colours::darkgrey);
   for (size_t i = 0; i < grayAreas.size(); i++) {
     g.fillRect(this->grayAreas[i]);
   }
   float pad = 15;
-  g.setColour(juce::Colour(this->proc.plug.uiSpec.foregroundColour));
+  g.setColour(juce::Colour(this->proc.plug.layout.spec.foregroundColour));
   for (auto area : this->borderedAreas) {
     g.drawRoundedRectangle(area.toFloat(), pad * this->uiScale, this->uiScale);
   }
@@ -503,36 +509,42 @@ void Editor::_updateUi() {
   this->grayAreas.clear();
   this->borderedAreas.clear();
   this->knobLookAndFeel.fontSize =
-      this->proc.plug.uiSpec.defaultFontSize * this->uiScale;
-  this->knobLookAndFeel.uiScale      = this->uiScale;
-  this->dropDownLookAndFeel.fontSize = this->proc.plug.uiSpec.defaultFontSize
-      * this->uiScale * this->titleBarScale;
+      this->proc.plug.layout.spec.defaultFontSize * this->uiScale;
+  this->knobLookAndFeel.uiScale = this->uiScale;
+  this->dropDownLookAndFeel.fontSize =
+      this->proc.plug.layout.spec.defaultFontSize * this->uiScale
+      * this->titleBarScale;
   this->dropDownLookAndFeel.uiScale = this->uiScale * this->titleBarScale;
   auto area                         = this->getLocalBounds();
-  if (this->proc.plug.uiSpec.includeTitleBar) { this->_placeTitleBar(area); }
-  this->_pad = this->proc.plug.uiSpec.pad * this->uiScale;
+  if (this->proc.plug.layout.spec.includeTitleBar) {
+    this->_placeTitleBar(area);
+  }
+  this->_pad = this->proc.plug.layout.spec.pad * this->uiScale;
   area.reduce(int(this->_pad), int(this->_pad));
-  if (this->proc.plug.uiSpec.includeMeters
-      && this->proc.plug.meters.size() != 0) {
+  if (this->proc.plug.layout.spec.includeMeters
+      && this->proc.plug.layout.meters.size() != 0) {
     this->_placeMeters(area);
   }
-  if (this->proc.plug.radioButtons.size()
-      || this->proc.plug.toggleSets.size()) {
+  if (this->proc.plug.layout.radioButtons.size()
+      || this->proc.plug.layout.toggleSets.size()) {
     this->_placeSmallTogglesArea(area);
   }
-  if (this->proc.plug.toggles.size() || this->proc.plug.dropdowns.size()) {
+  if (this->proc.plug.layout.toggles.size()
+      || this->proc.plug.layout.dropdowns.size()) {
     this->_placeBottomRow(area);
   }
-  if (this->proc.plug.uiSpec.includeSecondaryKnobs
-      && this->proc.plug.secondaryKnobs.size()) {
+  if (this->proc.plug.layout.spec.includeSecondaryKnobs
+      && this->proc.plug.layout.secondaryKnobs.size()) {
     this->_placeSecondaryKnobs(area);
   }
-  if (this->proc.plug.knobGroups.size()) {
+  if (this->proc.plug.layout.knobGroups.size()) {
     auto knobGroupArea =
         area.removeFromRight(int(this->knobGroupWidth * this->uiScale));
     this->_placeKnobGroups(knobGroupArea);
   }
-  if (this->proc.plug.primaryKnobs.size()) { this->_placePrimaryKnobs(area); }
+  if (this->proc.plug.layout.primaryKnobs.size()) {
+    this->_placePrimaryKnobs(area);
+  }
   this->_conformUiSilderValues();
   this->repaint();
 }
@@ -540,11 +552,11 @@ void Editor::_updateUi() {
 void Editor::_placeTitleBar(juce::Rectangle<int>& area) {
   int pad           = int(4.0f * this->uiScale);
   auto titleBarArea = area.removeFromTop(
-      int(this->proc.plug.uiSpec.titleBarHeight * this->uiScale));
+      int(this->proc.plug.layout.spec.titleBarHeight * this->uiScale));
   this->grayAreas.push_back(titleBarArea);
   titleBarArea.reduce(pad, pad);
   for (size_t i = 0; i < this->proc.titleBarSpec.dropdowns.size(); i++) {
-    auto font       = juce::FontOptions(this->proc.plug.uiSpec.defaultFontSize
+    auto font = juce::FontOptions(this->proc.plug.layout.spec.defaultFontSize
         * this->uiScale * this->titleBarScale);
     auto labelWidth = (juce::TextLayout::getStringWidth(juce::AttributedString(
                           this->proc.titleBarSpec.dropdowns[i].name)))
@@ -565,11 +577,12 @@ void Editor::_placeTitleBar(juce::Rectangle<int>& area) {
         titleBarArea.removeFromLeft(int(dropDownWidth)));
   }
   this->helpButton.setBounds(titleBarArea.removeFromRight(
-      int(this->proc.plug.uiSpec.titleBarHeight * this->uiScale) - 2 * pad));
+      int(this->proc.plug.layout.spec.titleBarHeight * this->uiScale)
+      - 2 * pad));
   titleBarArea.removeFromRight(pad);
-  this->pluginNameLabel.setFont(
-      juce::FontOptions(this->proc.plug.uiSpec.defaultFontSize * this->uiScale,
-          juce::Font::FontStyleFlags::italic));
+  this->pluginNameLabel.setFont(juce::FontOptions(
+      this->proc.plug.layout.spec.defaultFontSize * this->uiScale,
+      juce::Font::FontStyleFlags::italic));
   this->pluginNameLabel.setBounds(titleBarArea);
 }
 
@@ -578,25 +591,25 @@ void Editor::_placeMeters(juce::Rectangle<int>& area) {
   auto meterArea = area.removeFromLeft(
       int(float(this->meters.getMinimalWidth()) * this->uiScale));
   this->meters.setFontSize(
-      this->proc.plug.uiSpec.defaultFontSize * this->uiScale * 0.9f);
+      this->proc.plug.layout.spec.defaultFontSize * this->uiScale * 0.9f);
   this->meters.setUiScale(this->uiScale);
-  this->meters.updateRelease(this->proc.plug.uiSpec.meterRefreshRate_hz);
+  this->meters.updateRelease(this->proc.plug.layout.spec.meterRefreshRate_hz);
   this->meters.setBounds(meterArea);
   this->borderedAreas.push_back(meterArea);
 }
 
 void Editor::_placeSmallTogglesArea(juce::Rectangle<int>& area) {
   auto _area = area.removeFromRight(
-      int(this->proc.plug.uiSpec.radioButtonAreaWidth * this->uiScale));
+      int(this->proc.plug.layout.spec.radioButtonAreaWidth * this->uiScale));
   this->borderedAreas.push_back(_area);
   auto pad = int(7.0f * this->uiScale);
   _area.removeFromLeft(pad);
   this->_placeSmallToggles(_area,
-      this->proc.plug.radioButtons.size(),
+      this->proc.plug.layout.radioButtons.size(),
       this->radioButtonLabels,
       this->radioButtons);
   this->_placeSmallToggles(_area,
-      this->proc.plug.toggleSets.size(),
+      this->proc.plug.layout.toggleSets.size(),
       this->toggleSetLabels,
       this->toggleSets);
 }
@@ -608,24 +621,24 @@ void Editor::_placeSmallToggles(juce::Rectangle<int>& area,
     std::vector<std::unique_ptr<T>>& _toggles) {
   for (size_t i = 0; i < size; i++) {
     labels[i]->setFont(juce::FontOptions(
-        this->proc.plug.uiSpec.defaultFontSize * this->uiScale));
+        this->proc.plug.layout.spec.defaultFontSize * this->uiScale));
     area.removeFromTop(int(this->_pad));
     labels[i]->setBounds(area.removeFromTop(
-        int(this->proc.plug.uiSpec.labelHeight * this->uiScale)));
+        int(this->proc.plug.layout.spec.labelHeight * this->uiScale)));
     _toggles[i]->uiScale = this->uiScale;
     _toggles[i]->updateUi();
     _toggles[i]->setBounds(
         area.removeFromTop(int(float(_toggles[i]->toggles.size())
-            * this->proc.plug.uiSpec.radioButtonHeight * this->uiScale)));
+            * this->proc.plug.layout.spec.radioButtonHeight * this->uiScale)));
   }
 }
 
 void Editor::_placeBottomRow(juce::Rectangle<int>& area) {
   auto bottomRowArea = area.removeFromBottom(
-      int(this->proc.plug.uiSpec.toggleHeight * this->uiScale));
+      int(this->proc.plug.layout.spec.toggleHeight * this->uiScale));
   this->borderedAreas.push_back(bottomRowArea);
-  auto nToggles    = int(this->proc.plug.toggles.size());
-  auto nDropdowns  = int(this->proc.plug.dropdowns.size());
+  auto nToggles    = int(this->proc.plug.layout.toggles.size());
+  auto nDropdowns  = int(this->proc.plug.layout.dropdowns.size());
   auto nElements   = nToggles + nDropdowns;
   auto columnWidth = bottomRowArea.getWidth() / nElements;
   this->_placeDropdowns(bottomRowArea, columnWidth);
@@ -633,103 +646,104 @@ void Editor::_placeBottomRow(juce::Rectangle<int>& area) {
 }
 
 void Editor::_placeDropdowns(juce::Rectangle<int>& area, int columnWidth) {
-  for (size_t i = 0; i < this->proc.plug.dropdowns.size(); i++) {
+  for (size_t i = 0; i < this->proc.plug.layout.dropdowns.size(); i++) {
     auto dropdownArea = area.removeFromLeft(columnWidth);
     auto labelArea    = juce::Rectangle<int>();
-    if (!this->proc.plug.dropdowns[i].hideName) {
+    if (!this->proc.plug.layout.dropdowns[i].hideName) {
       labelArea = dropdownArea.removeFromLeft(columnWidth / 2);
       labelArea.reduce(int(this->_pad), int(this->_pad));
       this->dropDownLabels[i]->setBounds(labelArea);
       this->dropDownLabels[i]->setFont(juce::FontOptions(
-          this->proc.plug.uiSpec.defaultFontSize * 0.8f * this->uiScale));
+          this->proc.plug.layout.spec.defaultFontSize * 0.8f * this->uiScale));
     }
     dropdownArea.reduce(int(this->_pad), int(this->_pad));
     this->dropDowns[i]->setBounds(dropdownArea);
     this->dropDowns[i]->setColour(juce::ComboBox::ColourIds::textColourId,
-        juce::Colour(this->proc.plug.uiSpec.foregroundColour));
+        juce::Colour(this->proc.plug.layout.spec.foregroundColour));
     this->dropDowns[i]->setColour(juce::ComboBox::ColourIds::arrowColourId,
-        juce::Colour(this->proc.plug.uiSpec.foregroundColour));
+        juce::Colour(this->proc.plug.layout.spec.foregroundColour));
     this->dropDowns[i]->setColour(juce::ComboBox::ColourIds::backgroundColourId,
-        juce::Colour(this->proc.plug.uiSpec.backgroundColour));
+        juce::Colour(this->proc.plug.layout.spec.backgroundColour));
   }
 }
 
 void Editor::_placeToggles(juce::Rectangle<int>& area, int columnWidth) {
-  for (size_t i = 0; i < this->proc.plug.toggles.size(); i++) {
+  for (size_t i = 0; i < this->proc.plug.layout.toggles.size(); i++) {
     auto toggleArea = area.removeFromLeft(columnWidth);
     toggleArea.reduce(int(this->_pad), int(this->_pad));
     this->toggles[i]->setBounds(toggleArea);
     this->toggles[i]->fontSize =
-        this->proc.plug.uiSpec.defaultFontSize * this->uiScale;
-    this->toggles[i]->colour = this->proc.plug.uiSpec.foregroundColour;
+        this->proc.plug.layout.spec.defaultFontSize * this->uiScale;
+    this->toggles[i]->colour = this->proc.plug.layout.spec.foregroundColour;
   }
 }
 
 void Editor::_placeSecondaryKnobs(juce::Rectangle<int>& area) {
   auto secondaryKnobsArea = area.removeFromBottom(
-      int(this->proc.plug.uiSpec.secondaryKnobHeight * this->uiScale));
+      int(this->proc.plug.layout.spec.secondaryKnobHeight * this->uiScale));
   this->borderedAreas.push_back(secondaryKnobsArea);
   secondaryKnobsArea.reduce(int(this->_pad), int(this->_pad));
-  for (size_t i = 0; i < this->proc.plug.secondaryKnobs.size(); i++) {
+  for (size_t i = 0; i < this->proc.plug.layout.secondaryKnobs.size(); i++) {
     auto knobArea = secondaryKnobsArea.removeFromLeft(
-        int(this->proc.plug.uiSpec.secondaryKnobWidth * this->uiScale));
+        int(this->proc.plug.layout.spec.secondaryKnobWidth * this->uiScale));
     auto labelArea = knobArea.removeFromTop(
-        int(this->proc.plug.uiSpec.labelHeight * this->uiScale));
+        int(this->proc.plug.layout.spec.labelHeight * this->uiScale));
     this->secondaryKnobLabels[i]->setBounds(labelArea);
     this->secondaryKnobs[i]->setBounds(knobArea);
     this->secondaryKnobLabels[i]->setFont(juce::FontOptions(
-        this->proc.plug.uiSpec.defaultFontSize * this->uiScale));
+        this->proc.plug.layout.spec.defaultFontSize * this->uiScale));
     this->secondaryKnobs[i]->setTextBoxStyle(juce::Slider::TextBoxBelow,
         false,
         int(80.0f * this->uiScale),
-        int(this->proc.plug.uiSpec.labelHeight * this->uiScale));
+        int(this->proc.plug.layout.spec.labelHeight * this->uiScale));
     this->secondaryKnobs[i]->setEnabled(
-        this->proc.plug.secondaryKnobs[i].isActive);
+        this->proc.plug.layout.secondaryKnobs[i].isActive);
   }
 }
 
 void Editor::_placeKnobGroups(juce::Rectangle<int>& area) {
   float nColsTotal = 0;
-  for (auto& g : this->proc.plug.knobGroups) {
-    if (g.primaryKnobs.size() <= this->proc.plug.uiSpec.nGroupRows) {
+  for (auto& g : this->proc.plug.layout.knobGroups) {
+    if (g.primaryKnobs.size() <= this->proc.plug.layout.spec.nGroupRows) {
       nColsTotal += 1;
     } else {
       nColsTotal += 2;
     }
   }
   float colWidth = float(area.getWidth()) / nColsTotal;
-  for (size_t i = 0; i < this->proc.plug.knobGroups.size(); i++) {
-    auto& g         = this->proc.plug.knobGroups[i];
+  for (size_t i = 0; i < this->proc.plug.layout.knobGroups.size(); i++) {
+    auto& g         = this->proc.plug.layout.knobGroups[i];
     auto groupWidth = colWidth;
-    if (g.primaryKnobs.size() > this->proc.plug.uiSpec.nGroupRows) {
+    if (g.primaryKnobs.size() > this->proc.plug.layout.spec.nGroupRows) {
       groupWidth *= 2;
     }
     auto groupArea = area.removeFromLeft(int(groupWidth));
     this->borderedAreas.push_back(groupArea);
     groupArea.removeFromBottom(
-        int(this->proc.plug.uiSpec.groupPad * this->uiScale));
+        int(this->proc.plug.layout.spec.groupPad * this->uiScale));
     groupArea.removeFromLeft(
-        int(this->proc.plug.uiSpec.groupPad * this->uiScale));
+        int(this->proc.plug.layout.spec.groupPad * this->uiScale));
     groupArea.removeFromRight(
-        int(this->proc.plug.uiSpec.groupPad * this->uiScale));
+        int(this->proc.plug.layout.spec.groupPad * this->uiScale));
     groupArea.removeFromTop(
-        int(this->proc.plug.uiSpec.groupPad / 2.0f * this->uiScale));
+        int(this->proc.plug.layout.spec.groupPad / 2.0f * this->uiScale));
     auto groupLableArea =
-        groupArea.removeFromTop(int(this->proc.plug.uiSpec.labelHeight));
+        groupArea.removeFromTop(int(this->proc.plug.layout.spec.labelHeight));
     this->knobGroupLabels[i]->setBounds(groupLableArea);
     auto nRhs = g.primaryKnobs.size() / 2;
     auto nLhs = nRhs + g.primaryKnobs.size() % 2;
-    if (g.primaryKnobs.size() <= this->proc.plug.uiSpec.nGroupRows) {
+    if (g.primaryKnobs.size() <= this->proc.plug.layout.spec.nGroupRows) {
       this->_placeGruopKnobColumn(
           groupArea, g.primaryKnobs.size(), i, 1, false);
     } else {
       auto lArea = groupArea.removeFromLeft(groupArea.getWidth() / 2);
-      auto pad   = int(this->proc.plug.uiSpec.groupPad / 2.0f * this->uiScale);
+      auto pad =
+          int(this->proc.plug.layout.spec.groupPad / 2.0f * this->uiScale);
       lArea.removeFromRight(pad);
       this->_placeGruopKnobColumn(lArea, nLhs, i, 2, false);
       auto rArea = groupArea;
       rArea.removeFromTop(
-          int(this->proc.plug.uiSpec.groupEvenColOffset * this->uiScale));
+          int(this->proc.plug.layout.spec.groupEvenColOffset * this->uiScale));
       rArea.removeFromLeft(pad);
       this->_placeGruopKnobColumn(rArea, nRhs, i, 2, true);
     }
@@ -742,43 +756,46 @@ void Editor::_placeGruopKnobColumn(juce::Rectangle<int>& colArea,
     size_t nCols,
     bool even) {
   for (size_t j = 0; j < n; j++) {
-    colArea.removeFromTop(int(this->proc.plug.uiSpec.groupPad * this->uiScale));
+    colArea.removeFromTop(
+        int(this->proc.plug.layout.spec.groupPad * this->uiScale));
     auto kArea = colArea.removeFromTop(
-        int(this->proc.plug.uiSpec.groupKnobHeight * this->uiScale));
+        int(this->proc.plug.layout.spec.groupKnobHeight * this->uiScale));
     auto labelArea = kArea.removeFromTop(
-        int(this->proc.plug.uiSpec.labelHeight * this->uiScale));
+        int(this->proc.plug.layout.spec.labelHeight * this->uiScale));
     if (!this->groupKnobLabels[i][j * nCols + even]) { continue; }
     this->groupKnobLabels[i][j * nCols + even]->setBounds(labelArea);
     this->knobGroups[i][j * nCols + even]->setBounds(kArea);
     this->groupKnobLabels[i][j * nCols + even]->setFont(juce::FontOptions(
-        this->proc.plug.uiSpec.defaultFontSize * this->uiScale));
+        this->proc.plug.layout.spec.defaultFontSize * this->uiScale));
     this->knobGroups[i][j * nCols + even]->setTextBoxStyle(
         juce::Slider::TextBoxBelow,
         false,
         colArea.getWidth(),
-        int(this->proc.plug.uiSpec.labelHeight * this->uiScale));
+        int(this->proc.plug.layout.spec.labelHeight * this->uiScale));
     this->knobGroups[i][j * nCols + even]->setEnabled(
-        this->proc.plug.knobGroups[i].primaryKnobs[j * nCols + even].isActive);
+        this->proc.plug.layout.knobGroups[i]
+            .primaryKnobs[j * nCols + even]
+            .isActive);
   }
 }
 
 void Editor::_placePrimaryKnobs(juce::Rectangle<int>& area) {
   auto pad    = int(10.0f * this->uiScale);
-  auto nKnobs = this->proc.plug.primaryKnobs.size();
+  auto nKnobs = this->proc.plug.layout.primaryKnobs.size();
   size_t nColumns { 0 };
   size_t nRows { 0 };
   this->_calcSliderRowsCols(nKnobs,
       nRows,
       nColumns,
-      size_t(this->proc.plug.uiSpec.maxRows),
-      size_t(this->proc.plug.uiSpec.maxColumns));
+      size_t(this->proc.plug.layout.spec.maxRows),
+      size_t(this->proc.plug.layout.spec.maxColumns));
   auto knobsArea = area;
   this->borderedAreas.push_back(knobsArea);
   size_t iKnob     = 0;
   auto columnWidth = knobsArea.getWidth() / int(nColumns);
   auto rowHeight   = knobsArea.getHeight() / int(nRows);
-  auto knobHeight  = int(this->proc.plug.uiSpec.knobWidth
-      * this->proc.plug.uiSpec.knobHeightRatio * this->uiScale);
+  auto knobHeight  = int(this->proc.plug.layout.spec.knobWidth
+      * this->proc.plug.layout.spec.knobHeightRatio * this->uiScale);
   if (rowHeight > knobHeight) { rowHeight = knobHeight; }
   for (size_t i = 0; i < nRows; i++) {
     auto rowArea = knobsArea.removeFromTop(rowHeight);
@@ -788,49 +805,49 @@ void Editor::_placePrimaryKnobs(juce::Rectangle<int>& area) {
       if (iKnob >= nKnobs) { break; }
       auto knobArea  = rowArea.removeFromLeft(columnWidth);
       auto labelArea = knobArea.removeFromTop(
-          int(this->proc.plug.uiSpec.labelHeight * this->uiScale));
+          int(this->proc.plug.layout.spec.labelHeight * this->uiScale));
       knobArea.removeFromLeft(int(float(this->_pad) * this->uiScale));
       knobArea.removeFromRight(int(float(this->_pad) * this->uiScale));
       this->primaryKnobLabels[iKnob]->setBounds(labelArea);
       this->primaryKnobs[iKnob]->setBounds(knobArea);
       this->primaryKnobs[iKnob]->setEnabled(
-          this->proc.plug.primaryKnobs[iKnob].isActive);
+          this->proc.plug.layout.primaryKnobs[iKnob].isActive);
       iKnob++;
     }
   }
   for (auto& k : this->primaryKnobs) {
     k->setTextBoxStyle(juce::Slider::TextBoxBelow,
         false,
-        int(this->proc.plug.uiSpec.knobWidth * this->uiScale),
-        int(this->proc.plug.uiSpec.labelHeight * this->uiScale));
+        int(this->proc.plug.layout.spec.knobWidth * this->uiScale),
+        int(this->proc.plug.layout.spec.labelHeight * this->uiScale));
   }
   for (auto& l : this->primaryKnobLabels) {
     l->setFont(juce::FontOptions(
-        this->proc.plug.uiSpec.defaultFontSize * this->uiScale));
+        this->proc.plug.layout.spec.defaultFontSize * this->uiScale));
   }
 }
 
 void Editor::_updateColours() {
   this->knobLookAndFeel.backgroundColour =
-      this->proc.plug.uiSpec.backgroundColour;
+      this->proc.plug.layout.spec.backgroundColour;
   this->knobLookAndFeel.foregroundColour =
-      this->proc.plug.uiSpec.foregroundColour;
+      this->proc.plug.layout.spec.foregroundColour;
   this->knobLookAndFeel.setColour(
       juce::Slider::ColourIds::textBoxBackgroundColourId,
-      juce::Colour(this->proc.plug.uiSpec.backgroundColour));
+      juce::Colour(this->proc.plug.layout.spec.backgroundColour));
   this->knobLookAndFeel.setColour(juce::Slider::ColourIds::textBoxTextColourId,
-      juce::Colour(this->proc.plug.uiSpec.foregroundColour));
+      juce::Colour(this->proc.plug.layout.spec.foregroundColour));
   this->getLookAndFeel().setColour(juce::Slider::ColourIds::textBoxTextColourId,
-      juce::Colour(this->proc.plug.uiSpec.foregroundColour));
+      juce::Colour(this->proc.plug.layout.spec.foregroundColour));
   this->getLookAndFeel().setColour(
       juce::Slider::ColourIds::textBoxBackgroundColourId,
-      juce::Colour(this->proc.plug.uiSpec.backgroundColour));
+      juce::Colour(this->proc.plug.layout.spec.backgroundColour));
   this->getLookAndFeel().setColour(juce::Label::ColourIds::textColourId,
-      juce::Colour(this->proc.plug.uiSpec.foregroundColour));
+      juce::Colour(this->proc.plug.layout.spec.foregroundColour));
   this->knobLookAndFeel.setColour(juce::ComboBox::ColourIds::backgroundColourId,
-      juce::Colour(this->proc.plug.uiSpec.backgroundColour));
+      juce::Colour(this->proc.plug.layout.spec.backgroundColour));
   this->knobLookAndFeel.setColour(juce::ComboBox::ColourIds::textColourId,
-      juce::Colour(this->proc.plug.uiSpec.foregroundColour));
+      juce::Colour(this->proc.plug.layout.spec.foregroundColour));
   for (auto& knob : this->primaryKnobs) { knob->lookAndFeelChanged(); }
   for (auto& knob : this->secondaryKnobs) { knob->lookAndFeelChanged(); }
   for (auto& g : this->knobGroups) {
@@ -842,7 +859,7 @@ void Editor::timerCallback() {
   for (size_t i = 0; i < this->meters.meters.size(); i++) {
     this->meters.refresh(i,
         this->proc.plug.getAndResetPeakLevel(
-            i) /*, this->proc.plug.getRms(i)*/);
+            i) /*, this->proc.plug.layout.getRms(i)*/);
   }
   if (this->proc.plug.uiNeedsUpdate) {
     this->_updateUi();
@@ -868,9 +885,9 @@ void Editor::_conformUiSilderValues() {
   // TODO: DRY
   bool updateNeeded { false };
   for (size_t i = 0; i < this->primaryKnobs.size(); i++) {
-    if (this->proc.plug.primaryKnobs[i].name == "") { continue; }
+    if (this->proc.plug.layout.primaryKnobs[i].name == "") { continue; }
     auto juceSliderVal = this->primaryKnobs[i]->getValue();
-    auto ntKnobVal     = *this->proc.plug.primaryKnobs[i].p_val;
+    auto ntKnobVal     = *this->proc.plug.layout.primaryKnobs[i].p_val;
     if (gcem::abs(ntKnobVal - juceSliderVal) > 1e-6) {
       this->primaryKnobs[i]->setValue(ntKnobVal, juce::dontSendNotification);
       updateNeeded = true;
@@ -878,7 +895,7 @@ void Editor::_conformUiSilderValues() {
   }
   for (size_t i = 0; i < this->secondaryKnobs.size(); i++) {
     auto juceSliderVal = this->secondaryKnobs[i]->getValue();
-    auto ntKnobVal     = *this->proc.plug.secondaryKnobs[i].p_val;
+    auto ntKnobVal     = *this->proc.plug.layout.secondaryKnobs[i].p_val;
     if (gcem::abs(ntKnobVal - juceSliderVal) > 1e-6) {
       this->secondaryKnobs[i]->setValue(ntKnobVal, juce::dontSendNotification);
       updateNeeded = true;
@@ -887,7 +904,8 @@ void Editor::_conformUiSilderValues() {
   for (size_t i = 0; i < this->knobGroups.size(); i++) {
     for (size_t j = 0; j < this->knobGroups[i].size(); j++) {
       auto juceSliderVal = this->knobGroups[i][j]->getValue();
-      auto ntKnobVal     = *this->proc.plug.knobGroups[i].primaryKnobs[j].p_val;
+      auto ntKnobVal =
+          *this->proc.plug.layout.knobGroups[i].primaryKnobs[j].p_val;
       if (gcem::abs(ntKnobVal - juceSliderVal) > 1e-6) {
         this->knobGroups[i][j]->setValue(ntKnobVal, juce::dontSendNotification);
         updateNeeded = true;
@@ -915,7 +933,7 @@ void Editor::buttonClicked(juce::Button* p_button) {
 }
 
 void Editor::changeListenerCallback(juce::ChangeBroadcaster* p_b) {
-  for (size_t i = 0; i < this->proc.plug.radioButtons.size(); i++) {
+  for (size_t i = 0; i < this->proc.plug.layout.radioButtons.size(); i++) {
     auto& r = this->radioButtons[i];
     if (p_b != r.get()) { continue; }
     this->proc.plug.update();
@@ -923,11 +941,12 @@ void Editor::changeListenerCallback(juce::ChangeBroadcaster* p_b) {
     return;
   }
   // TODO: Look at this mess...
-  for (size_t i = 0; i < this->proc.plug.toggleSets.size(); i++) {
+  for (size_t i = 0; i < this->proc.plug.layout.toggleSets.size(); i++) {
     auto& g = this->toggleSets[i];
     if (p_b != g.get()) { continue; }
-    for (size_t j = 0; j < this->proc.plug.toggleSets[i].toggles.size(); j++) {
-      auto& t = this->proc.plug.toggleSets[i].toggles[j];
+    for (size_t j = 0; j < this->proc.plug.layout.toggleSets[i].toggles.size();
+        j++) {
+      auto& t = this->proc.plug.layout.toggleSets[i].toggles[j];
       if (!t.p_val) {
         DBG(NTFX_PLUGIN_NAME + ": Toggle value in group is null.");
         continue;
@@ -979,22 +998,22 @@ void Editor::_updateOversampling() {
 }
 
 void Editor::_updateTheme() {
-  if (!(this->proc.plug.uiSpec.backgroundColour == 0xFF000000
-          || this->proc.plug.uiSpec.backgroundColour == 0xFFFFFFFF)
-      || !(this->proc.plug.uiSpec.foregroundColour == 0xFF000000
-          || this->proc.plug.uiSpec.foregroundColour == 0xFFFFFFFF)) {
+  if (!(this->proc.plug.layout.spec.backgroundColour == 0xFF000000
+          || this->proc.plug.layout.spec.backgroundColour == 0xFFFFFFFF)
+      || !(this->proc.plug.layout.spec.foregroundColour == 0xFF000000
+          || this->proc.plug.layout.spec.foregroundColour == 0xFFFFFFFF)) {
     return;
   }
   auto p_box = this->titleBarDropDowns[e_theme].get();
   auto val   = p_box->getSelectedId();
   switch (val) {
   case 1:
-    this->proc.plug.uiSpec.foregroundColour = 0xFF000000;
-    this->proc.plug.uiSpec.backgroundColour = 0xFFFFFFFF;
+    this->proc.plug.layout.spec.foregroundColour = 0xFF000000;
+    this->proc.plug.layout.spec.backgroundColour = 0xFFFFFFFF;
     break;
   case 2:
-    this->proc.plug.uiSpec.foregroundColour = 0xFFFFFFFF;
-    this->proc.plug.uiSpec.backgroundColour = 0xFF000000;
+    this->proc.plug.layout.spec.foregroundColour = 0xFFFFFFFF;
+    this->proc.plug.layout.spec.backgroundColour = 0xFF000000;
     break;
   default:
     break;

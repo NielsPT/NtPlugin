@@ -111,7 +111,6 @@ namespace Delay {
     void reset(signal_t fs) noexcept {
       this->_fs = fs;
       std::fill(this->dl.begin(), this->dl.end(), 0);
-      this->update();
     }
   };
 
@@ -177,7 +176,6 @@ namespace Delay {
       this->_nDl = int(gcem::ceil(dlLen_ms * 0.001 * this->_fs));
       this->_dl.resize(this->_nDl);
       std::fill(this->_dl.begin(), this->_dl.end(), 0);
-      this->update();
     }
   };
 
@@ -242,7 +240,6 @@ namespace Delay {
       this->_nDl = int(gcem::ceil(dlLen_ms * 0.001 * this->_fs));
       this->_dl.resize(this->_nDl);
       std::fill(this->_dl.begin(), this->_dl.end(), 0);
-      this->update();
     }
 
     void setGainToDecay(signal_t depth = 1) {
@@ -312,7 +309,6 @@ namespace Delay {
     void reset(signal_t fs) noexcept {
       this->_fs = fs;
       std::fill(this->dl.begin(), this->dl.end(), 0);
-      this->update();
     }
   };
 
@@ -359,9 +355,7 @@ namespace Delay {
      * @brief Initialize with sample rate, allocating the dynamic buffer.
      */
     void reset(signal_t fs) noexcept {
-      this->_fs = fs;
-      this->update();
-      // TODO: get rid of dlLen and make it truly dynamic.
+      this->_fs  = fs;
       this->_nDl = int(gcem::ceil(dlLen_ms * 0.001 * this->_fs));
       this->dl.resize(this->_nDl);
       std::fill(this->dl.begin(), this->dl.end(), 0);
@@ -473,7 +467,6 @@ namespace Delay {
     void reset(signal_t fs) noexcept {
       this->_fs = fs;
       std::fill(this->dl.begin(), this->dl.end(), 0);
-      this->update();
     }
   };
 
@@ -567,7 +560,6 @@ namespace Delay {
       this->_fs = fs;
       this->l.reset(fs);
       this->r.reset(fs);
-      this->update();
     }
   };
 }

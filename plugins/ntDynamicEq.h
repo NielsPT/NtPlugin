@@ -48,17 +48,17 @@ struct ntDynamicEq : public NtFx::Plugin {
 
   ntDynamicEq() {
     for (size_t i = 0; i < Bands::n; i++) {
-      this->knobGroups.push_back({ .name = bandNames[i] });
+      this->layout.knobGroups.push_back({ .name = bandNames[i] });
     }
     for (size_t i = 0; i < Bands::n; i++) {
-      this->knobGroups[i].primaryKnobs.push_back({
+      this->layout.knobGroups[i].primaryKnobs.push_back({
           .p_val  = &this->bands[i].settings.gain_db,
           .name   = "Gain",
           .suffix = " dB",
           .minVal = -20,
           .maxVal = 20,
       });
-      this->knobGroups[i].primaryKnobs.push_back({
+      this->layout.knobGroups[i].primaryKnobs.push_back({
           .p_val    = &this->bands[i].settings.fc_hz,
           .name     = "Freq",
           .suffix   = " Hz",
@@ -66,28 +66,28 @@ struct ntDynamicEq : public NtFx::Plugin {
           .maxVal   = 20e3,
           .midPoint = 2e3,
       });
-      this->knobGroups[i].primaryKnobs.push_back({
+      this->layout.knobGroups[i].primaryKnobs.push_back({
           .p_val    = &this->bands[i].settings.q,
           .name     = "Q",
           .minVal   = 0.5,
           .maxVal   = 10,
           .midPoint = 1,
       });
-      this->knobGroups[i].primaryKnobs.push_back({
+      this->layout.knobGroups[i].primaryKnobs.push_back({
           .p_val  = &this->scs[i].settings.thresh_db,
           .name   = "Thresh",
           .suffix = " dB",
           .minVal = -60,
           .maxVal = 0,
       });
-      this->knobGroups[i].primaryKnobs.push_back({
+      this->layout.knobGroups[i].primaryKnobs.push_back({
           .p_val    = &this->scs[i].settings.ratio,
           .name     = "Ratio",
           .minVal   = 1,
           .maxVal   = 20,
           .midPoint = 2,
       });
-      this->knobGroups[i].primaryKnobs.push_back({
+      this->layout.knobGroups[i].primaryKnobs.push_back({
           .p_val    = &this->scs[i].settings.tAtt_ms,
           .name     = "Attack",
           .suffix   = " ms",
@@ -96,7 +96,7 @@ struct ntDynamicEq : public NtFx::Plugin {
           .midPoint = 5,
           .isActive = false,
       });
-      this->knobGroups[i].primaryKnobs.push_back({
+      this->layout.knobGroups[i].primaryKnobs.push_back({
           .p_val    = &this->scs[i].settings.tRel_ms,
           .name     = "Release",
           .suffix   = " ms",
@@ -106,7 +106,7 @@ struct ntDynamicEq : public NtFx::Plugin {
           .isActive = false,
       });
     }
-    this->secondaryKnobs = {
+    this->layout.secondaryKnobs = {
       {
           .p_val    = &this->attScale,
           .name     = "Relative Att",
@@ -122,44 +122,44 @@ struct ntDynamicEq : public NtFx::Plugin {
           .midPoint = 4.0,
       },
     };
-    this->toggleSets = {
+    this->layout.toggleSets = {
       { "Solo", { } },
       { "Bypass", { } },
       { "Link", { } },
     };
-    this->radioButtons = {
+    this->layout.radioButtons = {
       { (int*)&this->attRelMode, "Att/Rel", { "Relative", "Variable" } },
     };
     for (size_t i = 0; i < Bands::n; i++) {
-      this->toggleSets[0].toggles.push_back({
+      this->layout.toggleSets[0].toggles.push_back({
           .p_val = &this->solos[i],
           .name  = bandNames[i],
       });
-      this->toggleSets[1].toggles.push_back({
+      this->layout.toggleSets[1].toggles.push_back({
           .p_val = &this->mutes[i],
           .name  = bandNames[i],
       });
-      this->toggleSets[2].toggles.push_back({
+      this->layout.toggleSets[2].toggles.push_back({
           .p_val = &this->scs[i].settings.linkEnable,
           .name  = bandNames[i],
       });
     }
-    this->toggles = {
+    this->layout.toggles = {
       { .p_val = &this->bypassEnable, .name = "Bypass" },
     };
     for (size_t i = 0; i < Bands::n; i++) {
-      this->meters.push_back({
+      this->layout.meters.push_back({
           .name    = bandNames[i],
           .dbPrDot = 1,
           .invert  = true,
       });
     }
-    this->meters[meters.size() - 1].hasScale = true;
-    this->bands[Bands::lf].settings.fc_hz    = 100;
-    this->bands[Bands::loMid].settings.fc_hz = 500;
-    this->bands[Bands::hiMid].settings.fc_hz = 2e3;
-    this->bands[Bands::hf].settings.fc_hz    = 10e3;
-    this->uiSpec.defaultFontSize             = 14;
+    this->layout.meters[this->layout.meters.size() - 1].hasScale = true;
+    this->bands[Bands::lf].settings.fc_hz                        = 100;
+    this->bands[Bands::loMid].settings.fc_hz                     = 500;
+    this->bands[Bands::hiMid].settings.fc_hz                     = 2e3;
+    this->bands[Bands::hf].settings.fc_hz                        = 10e3;
+    this->layout.spec.defaultFontSize                            = 14;
     this->updateDefaults();
   }
 
@@ -196,11 +196,11 @@ struct ntDynamicEq : public NtFx::Plugin {
 
   void update() noexcept {
     if (this->attRelMode == relative) {
-      this->secondaryKnobs[0].isActive = true;
-      this->secondaryKnobs[1].isActive = true;
+      this->layout.secondaryKnobs[0].isActive = true;
+      this->layout.secondaryKnobs[1].isActive = true;
     } else {
-      this->secondaryKnobs[0].isActive = false;
-      this->secondaryKnobs[1].isActive = false;
+      this->layout.secondaryKnobs[0].isActive = false;
+      this->layout.secondaryKnobs[1].isActive = false;
     }
     for (size_t i = 0; i < Bands::n; i++) {
       this->gain_lin[i] = NtFx::invDb(this->bands[i].settings.gain_db);
@@ -208,11 +208,11 @@ struct ntDynamicEq : public NtFx::Plugin {
         auto tau = signal_t(1) / this->bands[i].settings.fc_hz;
         this->scs[i].settings.tAtt_ms = tau * this->attScale * 1000;
         this->scs[i].settings.tRel_ms = tau * this->relScale * 1000;
-        this->knobGroups[i].primaryKnobs[5].isActive = false;
-        this->knobGroups[i].primaryKnobs[6].isActive = false;
+        this->layout.knobGroups[i].primaryKnobs[5].isActive = false;
+        this->layout.knobGroups[i].primaryKnobs[6].isActive = false;
       } else {
-        this->knobGroups[i].primaryKnobs[5].isActive = true;
-        this->knobGroups[i].primaryKnobs[6].isActive = true;
+        this->layout.knobGroups[i].primaryKnobs[5].isActive = true;
+        this->layout.knobGroups[i].primaryKnobs[6].isActive = true;
       }
       this->scs[i].update();
       this->bands[i].update();
@@ -227,7 +227,6 @@ struct ntDynamicEq : public NtFx::Plugin {
       this->scs[i].reset(fs);
       this->bands[i].reset(fs);
     }
-    this->update();
   }
 
   void _updateMutes() {

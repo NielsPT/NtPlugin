@@ -73,7 +73,6 @@ struct PeakSensorMono {
     this->_fs    = fs;
     this->_alpha = 0;
     this->_state = 0;
-    this->update();
   }
 
   /**

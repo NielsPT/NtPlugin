@@ -76,7 +76,7 @@ struct ntEqualizer : public NtFx::Plugin {
   bool bypassEnable { false };
 
   ntEqualizer() {
-    this->knobGroups.push_back({
+    this->layout.knobGroups.push_back({
         "HPF",
         {
             { &this->fHpf_hz, "Freq", " Hz", 20, 20e3, 100 },
@@ -84,7 +84,7 @@ struct ntEqualizer : public NtFx::Plugin {
         },
     });
     for (size_t i = 0; i < nBands; i++) {
-      this->knobGroups.push_back({
+      this->layout.knobGroups.push_back({
           names[i],
           {
               { &this->cascade.settings[i].gain_db, "Gain", " dB", -20, 20 },
@@ -98,24 +98,24 @@ struct ntEqualizer : public NtFx::Plugin {
           },
       });
     }
-    this->knobGroups.push_back({
+    this->layout.knobGroups.push_back({
         "LPF",
         {
             { &this->fLpf_hz, "Freq", " Hz", 20, 20e3, 2e3 },
             { &this->qLpf, "Q", "", 0.5, 5, 0.707 },
         },
     });
-    this->dropdowns.push_back(
+    this->layout.dropdowns.push_back(
         { (int*)&this->orderHpf, "HPF Order", hpfLpfOptions, true });
     for (size_t i = 0; i < nBands; i++) {
-      this->dropdowns.push_back({
+      this->layout.dropdowns.push_back({
           (int*)&this->cascade.settings[i].shape,
           names[i],
           bandOptions,
           true,
       });
     }
-    this->dropdowns.push_back(
+    this->layout.dropdowns.push_back(
         { (int*)&this->orderLpf, "LPF Order", hpfLpfOptions, true });
     this->_resetDefaultValues();
     this->updateDefaults();
@@ -159,7 +159,6 @@ struct ntEqualizer : public NtFx::Plugin {
     this->firstOrderHpf.reset(fs);
     this->firstOrderLpf.reset(fs);
     this->cascade.reset(fs);
-    this->update();
   }
 
   void _resetDefaultValues() {
@@ -171,7 +170,6 @@ struct ntEqualizer : public NtFx::Plugin {
     this->cascade.settings[fHiMid].fc_hz = 2e3;
     this->cascade.settings[fHi].shape    = NtFx::Biquad::Shape::hiShelf;
     this->cascade.settings[fHi].fc_hz    = 12e3;
-    // this->uiSpec.groupWidth              = 120;
   }
 
   void _updateHpfLpf() {

@@ -451,7 +451,6 @@ namespace Biquad {
       this->_fs = fs;
       State<audio_t> _s;
       this->state = _s;
-      this->update();
     }
   };
 
@@ -467,10 +466,7 @@ namespace Biquad {
     void update() noexcept {
       this->coeffs = calcCascadeCoeffs<nStages>(this->settings, this->_fs);
     }
-    void reset(signal_t fs) {
-      this->_fs = fs;
-      this->update();
-    }
+    void reset(signal_t fs) { this->_fs = fs; }
   };
 
   template <int order, Shape shape, class qTable, class audio_t>
@@ -537,7 +533,6 @@ namespace Biquad {
     void reset(signal_t fs) noexcept {
       this->cascade.reset(fs);
       if constexpr (order % 2) { this->firstOrder.reset(fs); }
-      this->update();
     }
   };
 

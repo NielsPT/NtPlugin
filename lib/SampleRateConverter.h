@@ -240,7 +240,6 @@ namespace Src {
           this->state.dlInterpolation.end(),
           0.0);
       std::fill(this->coeffs.b.begin(), this->coeffs.b.end(), 0.0);
-      this->update();
     }
   };
 }

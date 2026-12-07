@@ -44,7 +44,7 @@ struct ntGate : public NtFx::Plugin {
   bool latencyCompEnable { true };
 
   ntGate() {
-    this->primaryKnobs = {
+    this->layout.primaryKnobs = {
       {
           .p_val  = &this->sc.settings.thresh_db,
           .name   = "Threshold",
@@ -84,7 +84,7 @@ struct ntGate : public NtFx::Plugin {
           .midPoint = 100,
       },
     };
-    this->secondaryKnobs = {
+    this->layout.secondaryKnobs = {
       {
           .p_val  = &this->dl.t_ms,
           .name   = "Lookahead",
@@ -144,19 +144,19 @@ struct ntGate : public NtFx::Plugin {
           .isActive = false,
       },
     };
-    this->toggles = {
+    this->layout.toggles = {
       { .p_val = &this->scListenEnable, .name = "SC Listen" },
       { .p_val = &this->hfAccelEnable, .name = "Dual Band" },
       { .p_val = &this->bypassEnable, .name = "Bypass" },
     };
-    this->radioButtons = {
+    this->layout.radioButtons = {
       {
           .p_val   = (int*)&this->scMode,
           .name    = "Side Chain",
           .options = { "Internal", "External", "Ignore" },
       },
     };
-    this->meters = {
+    this->layout.meters = {
       { .name = "IN" /*, .addRms = true */ },
       { .name = "OUT", .hasScale = true /*, .addRms = true */ },
       { .name = "GR", .dbPrDot = 1, .invert = true },
@@ -266,6 +266,5 @@ struct ntGate : public NtFx::Plugin {
     this->flt.reset(fs);
 
     this->ignoreSc.reset(fs);
-    this->update();
   }
 };

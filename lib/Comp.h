@@ -130,7 +130,6 @@ namespace Comp {
     void reset(signal_t fs) noexcept {
       this->sensor.reset(fs);
       this->_fs = fs;
-      this->update();
     }
 
     /**

@@ -101,7 +101,6 @@ struct AdaptiveDeEssSc {
     this->sc.reset(fs);
     this->rmsLo.reset(fs);
     this->rmsHi.reset(fs);
-    this->update();
   }
 };
 }

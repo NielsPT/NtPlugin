@@ -72,7 +72,6 @@ namespace Gate {
       _stateRel            = -100;
       this->sensor.tRel_ms = 1;
       this->sensor.reset(fs);
-      this->update();
     }
 
     signal_t gateSc_db(signal_t x) {

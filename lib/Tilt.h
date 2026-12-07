@@ -82,7 +82,6 @@ struct Tilt {
         logspace<signal_t>(gcem::log10(fLo), gcem::log10(fHi), nStages);
     for (size_t i = 0; i < nStages; i++) { filters[i].fc_hz = freqs[i]; }
     for (size_t i = 0; i < nStages; i++) { filters[i].reset(fs); }
-    this->update();
   }
 };
 }

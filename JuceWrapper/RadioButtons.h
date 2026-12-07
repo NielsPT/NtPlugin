@@ -33,10 +33,10 @@
 namespace NtFx {
 struct ToggleSetBase : public juce::Component, public juce::ChangeBroadcaster {
   std::vector<std::unique_ptr<Toggle>> toggles;
-  UiSpec& _uiSpec;
+  Layout::Spec& _uiSpec;
 
   float uiScale = 1;
-  ToggleSetBase(UiSpec& uiSpec) : _uiSpec(uiSpec) { }
+  ToggleSetBase(Layout::Spec& uiSpec) : _uiSpec(uiSpec) { }
   std::unique_ptr<Toggle> makeToggle(std::string option, size_t i) {
     auto p_toggle = std::make_unique<Toggle>(option, i);
     this->addAndMakeVisible(p_toggle.get());
@@ -72,8 +72,8 @@ struct ToggleSetBase : public juce::Component, public juce::ChangeBroadcaster {
 };
 
 struct ToggleSet : public ToggleSetBase {
-  ToggleSetSpec _spec;
-  ToggleSet(ToggleSetSpec spec, UiSpec& uiSpec)
+  Layout::ToggleSetSpec _spec;
+  ToggleSet(Layout::ToggleSetSpec spec, Layout::Spec& uiSpec)
       : ToggleSetBase(uiSpec), _spec(spec) {
     for (size_t i = 0; i < spec.toggles.size(); i++) {
       auto p_toggle     = this->makeToggle(spec.toggles[i].name, i);
@@ -93,9 +93,9 @@ struct ToggleSet : public ToggleSetBase {
 };
 
 struct RadioButtonSet : public ToggleSetBase {
-  RadioButtonSetSpec& _spec;
+  Layout::RadioButtonSetSpec& _spec;
   static int _s_id;
-  RadioButtonSet(RadioButtonSetSpec& spec, UiSpec& uiSpec)
+  RadioButtonSet(Layout::RadioButtonSetSpec& spec, Layout::Spec& uiSpec)
       : ToggleSetBase(uiSpec), _spec(spec) {
     for (size_t i = 0; i < spec.options.size(); i++) {
       auto option   = spec.options[i];

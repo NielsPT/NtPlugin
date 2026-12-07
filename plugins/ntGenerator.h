@@ -34,16 +34,16 @@ struct ntGenerator : public NtFx::Plugin {
   Mode mode { Mode::sin };
 
   ntGenerator() {
-    this->primaryKnobs = {
+    this->layout.primaryKnobs = {
       { &f_hz, "Frequency", " Hz", 20, 20e3, 1e3 },
       { &wet_db, "Wet", " dB", -100, 0 },
       { &dry_db, "Dry", " dB", -100, 0 },
     };
-    this->secondaryKnobs = {
+    this->layout.secondaryKnobs = {
       { &this->fHpf, "HPF", " Hz", 20, 20e3, 1e3 },
       { &this->fLpf, "LPF", " Hz", 20, 20e3, 1e3 },
     };
-    this->radioButtons = {
+    this->layout.radioButtons = {
       {
           (int*)&this->mode,
           "Mode",
@@ -133,6 +133,5 @@ struct ntGenerator : public NtFx::Plugin {
     pink.reset(fs);
     filteredWhite.reset(fs);
     filteredPink.reset(fs);
-    this->update();
   }
 };

@@ -67,10 +67,7 @@ namespace DynamicFilter {
       this->calcCoeffsUpdate();
     }
 
-    void reset(signal_t fs) noexcept {
-      this->_fs = fs;
-      this->update();
-    }
+    void reset(signal_t fs) noexcept { this->_fs = fs; }
 
     virtual void calcCoeffsUpdate() noexcept  = 0;
     virtual void calcCoeffsProcess() noexcept = 0;

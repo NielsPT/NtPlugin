@@ -77,9 +77,10 @@ struct Processor : public juce::AudioProcessor {
 
   template <typename T>
   void loadParameter(std::vector<T>& v);
-  void loadRadioButtons(std::vector<NtFx::RadioButtonSetSpec>& v);
-  void loadToggleSets(std::vector<NtFx::ToggleSetSpec>& v);
-  void loadGroupKnobs(std::vector<NtFx::KnobSpec>& v, std::string groupName);
+  void loadRadioButtons(std::vector<NtFx::Layout::RadioButtonSetSpec>& v);
+  void loadToggleSets(std::vector<NtFx::Layout::ToggleSetSpec>& v);
+  void loadGroupKnobs(
+      std::vector<NtFx::Layout::KnobSpec>& v, std::string groupName);
 
   template <typename T>
   void createKnobGroupParameters(std::string groupName,
@@ -96,11 +97,10 @@ struct Processor : public juce::AudioProcessor {
   juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
   NTFX_PLUGIN plug;
-  NtFx::TitleBarSpec titleBarSpec;
+  NtFx::Layout::TitleBarSpec titleBarSpec;
   NtFx::Src::SampleRateConverter src;
   juce::AudioProcessorValueTreeState _paramLayout;
   signal_t _fsBase = 1;
-  bool paramsAreLoaded { false };
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Processor)
 };

@@ -98,11 +98,7 @@ namespace Reverb {
       this->_dl.t_ms = this->t_ms;
       this->_dl.update();
     }
-    void reset(signal_t fs) noexcept {
-
-      this->_dl.reset(fs);
-      this->update();
-    }
+    void reset(signal_t fs) noexcept { this->_dl.reset(fs); }
   };
 
   template <size_t n, double tMax_ms = 100.0>
@@ -211,7 +207,6 @@ namespace Reverb {
       for (size_t i = 0; i < n; i++) { this->multLpf[i].reset(fs); }
       this->mod.reset(fs);
       // this->dcBlock.reset(fs);
-      this->update();
     }
   };
 
@@ -250,7 +245,6 @@ namespace Reverb {
 
       this->dl1.reset(fs);
       this->dl2.reset(fs);
-      this->update();
     }
   };
 }

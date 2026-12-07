@@ -20,19 +20,19 @@ struct ntUtils : public NtFx::Plugin {
   bool bypassEnable { false };
 
   ntUtils() {
-    this->primaryKnobs = {
+    this->layout.primaryKnobs = {
       { &this->dl.t_ms, "Delay Time", " ms", 0, 10 },
       { &this->hpf.fc_hz, "HPF Frequency", " Hz", 0, 2000, 200 },
       { &this->softClip.gain_db, "Drive", " dB", -24, 24 },
     };
-    this->toggles = {
+    this->layout.toggles = {
       { &this->flipPhase, "Phase" },
       { &this->delayEnable, "Delay" },
       { &this->hpfEnable, "HPF" },
       { &this->clipEnable, "Clip" },
       { .p_val = &this->bypassEnable, .name = "Bypass" },
     };
-    this->secondaryKnobs = {
+    this->layout.secondaryKnobs = {
       { &this->hpf.cascade.settings[0].q, "HPF Q", "", 0.5, 2, 1 },
       { &this->gain_db, "Trim", " dB", -24, 24 },
     };
@@ -85,6 +85,5 @@ struct ntUtils : public NtFx::Plugin {
     this->dl.reset(fs);
     this->hpf.reset(fs);
     // this->softClip.reset(fs);
-    this->update();
   }
 };

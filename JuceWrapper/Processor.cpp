@@ -21,8 +21,8 @@
 #include "lib/SampleRateConverter.h"
 #include "lib/UiSpec.h"
 
-#include "PluginEditor.h"
-#include "PluginProcessor.h"
+#include "Editor.h"
+#include "Processor.h"
 #include "juce_audio_basics/juce_audio_basics.h"
 #include "juce_core/system/juce_PlatformDefs.h"
 #include "utils.h"
@@ -66,10 +66,6 @@ void Processor::prepareToPlay(double sampleRate, int) {
     DBG(NTFX_PLUGIN_NAME
         + ": Plugin not initialized. Did you call UpupdateDefaults?");
     return;
-  }
-  if (!this->paramsAreLoaded) {
-    DBG(NTFX_PLUGIN_NAME + ": Parameters are not loaded.");
-    // return;
   }
   if (sampleRate == this->_fsBase) { return; }
   this->_fsBase = signal_t(sampleRate);
@@ -171,23 +167,22 @@ void Processor::setStateInformation(const void* data, int sizeInBytes) {
   if (xmlState.get() == nullptr) { return; }
   if (!xmlState->hasTagName(this->_paramLayout.state.getType())) { return; }
   this->_paramLayout.replaceState(juce::ValueTree::fromXml(*xmlState));
-  for (auto& g : this->plug.knobGroups) {
+  for (auto& g : this->plug.layout.knobGroups) {
     this->loadGroupKnobs(g.primaryKnobs, g.name);
     // this->loadGroupKnobs(g.secondaryKnobs, g.name);
   }
-  this->loadParameter(this->plug.primaryKnobs);
-  this->loadParameter(this->plug.secondaryKnobs);
-  this->loadParameter(this->plug.toggles);
-  this->loadParameter(this->plug.dropdowns);
-  this->loadRadioButtons(this->plug.radioButtons);
-  this->loadToggleSets(this->plug.toggleSets);
+  this->loadParameter(this->plug.layout.primaryKnobs);
+  this->loadParameter(this->plug.layout.secondaryKnobs);
+  this->loadParameter(this->plug.layout.toggles);
+  this->loadParameter(this->plug.layout.dropdowns);
+  this->loadRadioButtons(this->plug.layout.radioButtons);
+  this->loadToggleSets(this->plug.layout.toggleSets);
   auto par = this->_paramLayout.getParameterAsValue("Oversampling");
   auto val = par.getValue();
   if (val) {
-    this->src.mode = NtFx::Src::oversamplingMode((int)val);
-    this->src.reset(this->_fsBase);
+    this->updateOversampling(int(val));
+    return;
   }
-  this->paramsAreLoaded = true;
   this->plug.update();
 }
 
@@ -202,7 +197,8 @@ void Processor::loadParameter(std::vector<T>& v) {
   }
 }
 
-void Processor::loadRadioButtons(std::vector<NtFx::RadioButtonSetSpec>& v) {
+void Processor::loadRadioButtons(
+    std::vector<NtFx::Layout::RadioButtonSetSpec>& v) {
   for (auto& p : v) {
     int val { 0 };
     for (size_t i = 0; i < p.options.size(); i++) {
@@ -215,7 +211,7 @@ void Processor::loadRadioButtons(std::vector<NtFx::RadioButtonSetSpec>& v) {
   }
 }
 
-void Processor::loadToggleSets(std::vector<NtFx::ToggleSetSpec>& v) {
+void Processor::loadToggleSets(std::vector<NtFx::Layout::ToggleSetSpec>& v) {
   for (auto& p : v) {
     for (size_t i = 0; i < p.toggles.size(); i++) {
       auto mangledName    = NtFx::mangleName("tg", p.name, p.toggles[i].name);
@@ -228,7 +224,7 @@ void Processor::loadToggleSets(std::vector<NtFx::ToggleSetSpec>& v) {
 }
 
 void Processor::loadGroupKnobs(
-    std::vector<NtFx::KnobSpec>& v, std::string groupName) {
+    std::vector<NtFx::Layout::KnobSpec>& v, std::string groupName) {
   for (auto& p : v) {
     auto mangledName = NtFx::mangleName("kg", groupName, p.name);
     auto par         = this->_paramLayout.getParameterAsValue(mangledName);
@@ -241,7 +237,9 @@ void Processor::loadGroupKnobs(
 void Processor::updateOversampling(int mode) {
   if (mode) { this->src.mode = NtFx::Src::oversamplingMode(mode); }
   this->src.reset(this->_fsBase);
+  this->src.update();
   this->plug.reset(this->src.coeffs.fsHi);
+  this->plug.update();
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {
@@ -254,26 +252,27 @@ juce::AudioProcessorValueTreeState::ParameterLayout
 Processor::createParameterLayout() {
   int i = 1;
   juce::AudioProcessorValueTreeState::ParameterLayout parameters;
-  for (auto& g : this->plug.knobGroups) {
+  for (auto& g : this->plug.layout.knobGroups) {
     this->createKnobGroupParameters(g.name, g.primaryKnobs, parameters, i);
   }
-  this->createParameters<float>(this->plug.primaryKnobs, parameters, i);
-  this->createParameters<float>(this->plug.secondaryKnobs, parameters, i);
-  this->createParameters<bool>(this->plug.toggles, parameters, i);
-  this->createParameters<int>(this->plug.dropdowns, parameters, i);
+  this->createParameters<float>(this->plug.layout.primaryKnobs, parameters, i);
+  this->createParameters<float>(
+      this->plug.layout.secondaryKnobs, parameters, i);
+  this->createParameters<bool>(this->plug.layout.toggles, parameters, i);
+  this->createParameters<int>(this->plug.layout.dropdowns, parameters, i);
   this->createParameters<int>(this->titleBarSpec.dropdowns, parameters, i);
-  std::vector<NtFx::ToggleSpec> vTmpToggles;
-  for (auto& p : this->plug.radioButtons) {
+  std::vector<NtFx::Layout::ToggleSpec> vTmpToggles;
+  for (auto& p : this->plug.layout.radioButtons) {
     vTmpToggles.clear();
     for (auto& option : p.options) {
-      vTmpToggles.push_back(NtFx::makeTmpToggle("rb", p.name, option));
+      vTmpToggles.push_back(NtFx::Layout::makeTmpToggle("rb", p.name, option));
     }
     this->createParameters<bool>(vTmpToggles, parameters, i);
   }
-  for (auto& r : this->plug.toggleSets) {
+  for (auto& r : this->plug.layout.toggleSets) {
     vTmpToggles.clear();
     for (auto& t : r.toggles) {
-      vTmpToggles.push_back(NtFx::makeTmpToggle("tg", r.name, t.name));
+      vTmpToggles.push_back(NtFx::Layout::makeTmpToggle("tg", r.name, t.name));
     }
     this->createParameters<bool>(vTmpToggles, parameters, i);
   }
@@ -286,10 +285,10 @@ void Processor::createKnobGroupParameters(std::string groupName,
     std::vector<T> groupParams,
     juce::AudioProcessorValueTreeState::ParameterLayout& parameters,
     int& i) {
-  std::vector<NtFx::KnobSpec> vTmpKnobs;
+  std::vector<NtFx::Layout::KnobSpec> vTmpKnobs;
   for (auto& k : groupParams) {
-    NtFx::KnobSpec _k = k;
-    _k.name           = NtFx::mangleName("kg", groupName, k.name);
+    NtFx::Layout::KnobSpec _k = k;
+    _k.name                   = NtFx::mangleName("kg", groupName, k.name);
     vTmpKnobs.push_back(_k);
   }
   this->createParameters<float>(vTmpKnobs, parameters, i);

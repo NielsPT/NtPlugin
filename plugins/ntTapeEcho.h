@@ -79,7 +79,7 @@ struct ntTapeEcho : public NtFx::Plugin {
   bool swapEnable { false };
 
   ntTapeEcho() {
-    this->primaryKnobs = {
+    this->layout.primaryKnobs = {
       { &this->tL_ms, "Time Left", " ms", 20, 2e3 },
       { &this->tR_ms, "Time Right", " ms", 20, 2e3 },
       { &this->fb_percent, "Feedback", " %", 0, 200 },
@@ -87,7 +87,7 @@ struct ntTapeEcho : public NtFx::Plugin {
       { &this->hpf.settings.fc_hz, "HPF", " Hz", 20, 2000, 200 },
       { &this->lpf.settings.fc_hz, "LPF", " Hz", 200, 20000, 2000 },
     };
-    this->secondaryKnobs = {
+    this->layout.secondaryKnobs = {
       { &this->hpf.settings.q, "Q HP", "", 0.5, 2, 1 },
       { &this->lpf.settings.q, "Q LP", "", 0.5, 2, 1 },
       { &this->mod.fMod_hz.ui, "Mod Freq", " Hz", 0.1, 10, 1 },
@@ -98,14 +98,14 @@ struct ntTapeEcho : public NtFx::Plugin {
       { &this->dryMix.mix_p, "Mix", " %", 0, 100 },
     };
 
-    this->radioButtons = {
+    this->layout.radioButtons = {
       {
           .p_val   = (int*)&this->mode,
           .name    = "Mode",
           .options = { "Dual", "Link", "Sync" },
       },
     };
-    this->dropdowns = {
+    this->layout.dropdowns = {
       {
           .p_val    = (int*)&this->subDevL,
           .name     = "Subdev L",
@@ -119,7 +119,7 @@ struct ntTapeEcho : public NtFx::Plugin {
           .hideName = true,
       },
     };
-    this->toggles = {
+    this->layout.toggles = {
       // { &this->linkEnable, "Link" },
       // { &this->syncEnable, "Sync" },
       { &this->modEnable, "Mod" },
@@ -127,7 +127,7 @@ struct ntTapeEcho : public NtFx::Plugin {
       { &this->swapEnable, "Swap FB" },
       { &this->bypassEnable, "Bypass" },
     };
-    this->meters = { { "IN" }, { .name = "OUT", .hasScale = true } };
+    this->layout.meters = { { "IN" }, { .name = "OUT", .hasScale = true } };
     this->lpf.settings.shape = NtFx::Biquad::Shape::lpf;
     this->hpf.settings.shape = NtFx::Biquad::Shape::hpf;
     this->lpf.settings.fc_hz = 2e3;
@@ -233,7 +233,6 @@ struct ntTapeEcho : public NtFx::Plugin {
     this->hpf.reset(fs);
     this->lpf.reset(fs);
     this->noise.reset(fs);
-    this->update();
   }
 
   void onTempoChanged() noexcept override {

@@ -57,58 +57,9 @@ struct Plugin {
   /**
    * @brief Peak level to be displayed in the meters.
    */
-  std::array<stereo_t, nMetersMax> peakLevels;
+  std::array<stereo_t, Layout::nMetersMax> peakLevels;
 
-  /**
-   * @brief Specification for UI. Modify this to change the look of your
-   * plugin.
-   */
-  UiSpec uiSpec;
-
-  /**
-   * @brief vector of knob groups to be displayed to the left of primare knobs.
-   */
-  std::vector<KnobGroupSpec> knobGroups;
-
-  /**
-   * @brief vector of primary knobs. Add your number paramters to this to
-   * display them in the UI.
-   */
-  std::vector<KnobSpec> primaryKnobs;
-
-  /**
-   * @brief vector of secondary knobs.
-   */
-  std::vector<KnobSpec> secondaryKnobs;
-
-  /**
-   * @brief vector of DropDowns to be displayed
-   */
-  std::vector<DropDownSpec> dropdowns;
-
-  /**
-   * @brief vector of toggles to be displayed at the bottom of the UI.
-   */
-  std::vector<ToggleSpec> toggles;
-
-  /**
-   * @brief vector of groups of toggles to be placed in the right side area.
-   *
-   */
-  std::vector<ToggleSetSpec> toggleSets;
-
-  /**
-   * @brief vector of radioButtons to be displayed at the right of the UI.
-   */
-  std::vector<RadioButtonSetSpec> radioButtons;
-
-  /**
-   * @brief List of all meters to be displayed in the UI.
-   */
-  std::vector<MeterSpec> meters = {
-    { .name = "IN" /*, .addRms = true */ },
-    { .name = "OUT", .hasScale = true /*, .addRms = true */ },
-  };
+  Layout::Ui layout;
 
   /**
    * @brief Session tempo. Automatically updated by wrapper.
@@ -156,13 +107,13 @@ struct Plugin {
    * @param name Name of knob to get value for.
    */
   signal_t* getKnobValuePtr(std::string name) const noexcept {
-    for (auto param : this->primaryKnobs) {
+    for (auto param : this->layout.primaryKnobs) {
       if (spacesToUnderscores(param.name) == name) { return param.p_val; }
     }
-    for (auto param : this->secondaryKnobs) {
+    for (auto param : this->layout.secondaryKnobs) {
       if (spacesToUnderscores(param.name) == name) { return param.p_val; }
     }
-    for (auto& g : this->knobGroups) {
+    for (auto& g : this->layout.knobGroups) {
       for (auto p : g.primaryKnobs) {
         if (name == mangleName("kg", g.name, p.name)) { return p.p_val; }
       }
@@ -182,7 +133,7 @@ struct Plugin {
    * @param name Name of toggle to get value for.
    */
   bool* getToggleValuePtr(std::string name) const noexcept {
-    for (auto param : this->toggles) {
+    for (auto param : this->layout.toggles) {
       if (spacesToUnderscores(param.name) == name) { return param.p_val; }
     }
     return nullptr;
@@ -195,7 +146,7 @@ struct Plugin {
    * @param name Name of drop down to get value for.
    */
   int* getDropDownValuePtr(std::string name) const noexcept {
-    for (auto dropdown : this->dropdowns) {
+    for (auto dropdown : this->layout.dropdowns) {
       if (dropdown.name == name) { return dropdown.p_val; }
     }
     return nullptr;
@@ -208,21 +159,21 @@ struct Plugin {
    * @param val True for active, false of not.
    */
   void setParameterActive(std::string name, bool val) {
-    for (auto& param : this->primaryKnobs) {
+    for (auto& param : this->layout.primaryKnobs) {
       if (param.name == name) {
         param.isActive      = val;
         this->uiNeedsUpdate = true;
         return;
       }
     }
-    for (auto& param : this->secondaryKnobs) {
+    for (auto& param : this->layout.secondaryKnobs) {
       if (param.name == name) {
         param.isActive      = val;
         this->uiNeedsUpdate = true;
         return;
       }
     }
-    for (auto& group : this->knobGroups) {
+    for (auto& group : this->layout.knobGroups) {
       for (auto& param : group.primaryKnobs) {
         if (mangleName("kg", group.name, param.name) == name) {
           param.isActive      = val;
@@ -231,28 +182,28 @@ struct Plugin {
         }
       }
     }
-    // for (auto& param : this->toggles) {
+    // for (auto& param : this->layout.toggles) {
     //   if (param.name == name) {
     //     param.isActive      = false;
     //     this->uiNeedsUpdate = true;
     //     return;
     //   }
     // }
-    // for (auto& param : this->dropdowns) {
+    // for (auto& param : this->layout.dropdowns) {
     //   if (param.name == name) {
     //     param.isActive      = false;
     //     this->uiNeedsUpdate = true;
     //     return;
     //   }
     // }
-    // for (auto& param : this->radioButtons) {
+    // for (auto& param : this->layout.radioButtons) {
     //   if (param.name == name) {
     //     param.isActive      = false;
     //     this->uiNeedsUpdate = true;
     //     return;
     //   }
     // }
-    // for (auto& param : this->toggleSets) {
+    // for (auto& param : this->layout.toggleSets) {
     //   if (param.name == name) {
     //     param.isActive      = false;
     //     this->uiNeedsUpdate = true;
@@ -277,30 +228,30 @@ struct Plugin {
    *
    */
   constexpr void updateDefaults() noexcept {
-    for (auto& g : this->knobGroups) {
+    for (auto& g : this->layout.knobGroups) {
       for (auto& k : g.primaryKnobs) {
         if (k.p_val) { k._defaultVal = *k.p_val; }
         if (k.logScale) { k.setLogScale(); }
       }
     }
-    for (auto& k : this->primaryKnobs) {
+    for (auto& k : this->layout.primaryKnobs) {
       if (k.p_val) { k._defaultVal = *k.p_val; }
       if (k.logScale) { k.setLogScale(); }
     }
-    for (auto& k : this->secondaryKnobs) {
+    for (auto& k : this->layout.secondaryKnobs) {
       if (k.p_val) { k._defaultVal = *k.p_val; }
       if (k.logScale) { k.setLogScale(); }
     }
-    for (auto& t : this->toggles) {
+    for (auto& t : this->layout.toggles) {
       if (t.p_val) { t._defaultVal = *t.p_val; }
     }
-    for (auto& t : this->dropdowns) {
+    for (auto& t : this->layout.dropdowns) {
       if (t.p_val) { t._defaultVal = *t.p_val; }
     }
-    for (auto& t : this->radioButtons) {
+    for (auto& t : this->layout.radioButtons) {
       if (t.p_val) { t._defaultVal = *t.p_val; }
     }
-    for (auto& s : this->toggleSets) {
+    for (auto& s : this->layout.toggleSets) {
       for (auto& t : s.toggles) {
         if (t.p_val) { t._defaultVal = *t.p_val; }
       }
@@ -319,8 +270,8 @@ struct Plugin {
    * @return
    */
   stereo_t updatePeakLevel(size_t idx, stereo_t val) noexcept {
-    if (idx >= this->meters.size()) { assert(false); }
-    if (this->meters[idx].invert) {
+    if (idx >= this->layout.meters.size()) { assert(false); }
+    if (this->layout.meters[idx].invert) {
       if (val < this->peakLevels[idx]) { this->peakLevels[idx] = val; }
     } else {
       if (val > this->peakLevels[idx]) { this->peakLevels[idx] = val; }
@@ -336,8 +287,8 @@ struct Plugin {
    */
   stereo_t getAndResetPeakLevel(size_t idx) noexcept {
     signal_t def = signal_t(0);
-    if (idx >= this->meters.size()) { return def; }
-    if (this->meters[idx].invert) { def = signal_t(1); }
+    if (idx >= this->layout.meters.size()) { return def; }
+    if (this->layout.meters[idx].invert) { def = signal_t(1); }
     // ensureFinite(this->peakLevels[idx]);
     auto tmp              = this->peakLevels[idx];
     this->peakLevels[idx] = signal_t(def);

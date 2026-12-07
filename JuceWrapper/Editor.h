@@ -19,7 +19,7 @@
 
 #pragma once
 
-#include "PluginProcessor.h"
+#include "Processor.h"
 
 #include "LookAndFeel.h"
 #include "Meter.h"
@@ -116,17 +116,18 @@ struct Editor : public juce::AudioProcessorEditor,
   void timerCallback() override;
 
   // Initializers.
-  void _initPrimaryKnob(NtFx::KnobSpec& p_spec);
-  void _initSecondaryKnob(NtFx::KnobSpec& p_spec);
-  void _initKnobGroup(size_t iGroup, NtFx::KnobGroupSpec& p_group);
-  void _initGroupKnob(size_t iGroup, NtFx::KnobSpec& p_spec);
+  void _initPrimaryKnob(NtFx::Layout::KnobSpec& p_spec);
+  void _initSecondaryKnob(NtFx::Layout::KnobSpec& p_spec);
+  void _initKnobGroup(size_t iGroup, NtFx::Layout::KnobGroupSpec& p_group);
+  void _initGroupKnob(size_t iGroup, NtFx::Layout::KnobSpec& p_spec);
   void _initKnob(
-      NtFx::KnobSpec& p_spec, std::unique_ptr<juce::Slider>& p_slider);
-  void _makeToggle(NtFx::ToggleSpec& spec);
-  void _initToggle(NtFx::Toggle* p_toggle, NtFx::ToggleSpec& spec);
-  void _initToggleGroup(NtFx::ToggleSetSpec& spec);
-  void _initDropDown(NtFx::DropDownSpec& p_spec, bool addToTitleBar = false);
-  void _initRadioButton(NtFx::RadioButtonSetSpec& spec);
+      NtFx::Layout::KnobSpec& p_spec, std::unique_ptr<juce::Slider>& p_slider);
+  void _makeToggle(NtFx::Layout::ToggleSpec& spec);
+  void _initToggle(NtFx::Toggle* p_toggle, NtFx::Layout::ToggleSpec& spec);
+  void _initToggleGroup(NtFx::Layout::ToggleSetSpec& spec);
+  void _initDropDown(
+      NtFx::Layout::DropDownSpec& p_spec, bool addToTitleBar = false);
+  void _initRadioButton(NtFx::Layout::RadioButtonSetSpec& spec);
   void _initWindowSize();
   void _initWindowWidth(int nCols);
   void _initWindowHeight(int nRows);

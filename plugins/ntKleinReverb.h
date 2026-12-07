@@ -19,17 +19,17 @@ struct ntKleinReverb : public NtFx::Plugin {
   bool bypassEnable { false };
 
   ntKleinReverb() {
-    this->primaryKnobs = {
+    this->layout.primaryKnobs = {
       { &this->t60_s, "Time", " s", 0.1, 2 },
       { &this->size_m, "Size", " m", 5, 34 },
       { &this->tone.gain_db, "Tone", " dB", -20, 20 },
     };
-    this->secondaryKnobs = {
+    this->layout.secondaryKnobs = {
       { &this->lpf.fc_hz, "Lpf", " Hz", 200, 20e3, 2e3 },
       { &this->tone.fc_hz, "Tone Pivot", " Hz", 20, 20e3, 2e3 },
       { &this->dryMix.mix_p, "Mix", " %", 0, 100 },
     };
-    this->toggles = {
+    this->layout.toggles = {
       { .p_val = &this->bypassEnable, .name = "Bypass" },
     };
     this->lpf.fc_hz  = 10e3;
@@ -68,6 +68,5 @@ struct ntKleinReverb : public NtFx::Plugin {
     this->rev.reset(fs);
     this->lpf.reset(fs);
     this->tone.reset(fs);
-    this->update();
   }
 };

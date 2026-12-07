@@ -184,7 +184,6 @@ namespace Clip {
     void reset(signal_t fs) noexcept {
       this->hpf.fc_hz = 20;
       this->hpf.reset(fs);
-      this->update();
     }
   };
 
@@ -240,7 +239,6 @@ namespace Clip {
       this->lpf.reset(fs);
       this->hpf.reset(fs);
       this->hpf2.reset(fs);
-      this->update();
     }
   };
 

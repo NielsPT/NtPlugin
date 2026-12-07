@@ -66,10 +66,7 @@ struct ShortRmsSensorMono {
     this->_acc = 0;
     std::fill(this->_dl.begin(), this->_dl.end(), 0);
   }
-  void reset(signal_t fs) {
-    this->_fs = fs;
-    this->update();
-  }
+  void reset(signal_t fs) { this->_fs = fs; }
 };
 
 template <double tRmsMax_ms>

@@ -40,8 +40,8 @@
 namespace NtFx {
 struct MeterBase : public juce::Component {
   PeakHoldSensorMono<192 * 8 * 100> peakSensor;
-  MeterSpec& meterSpec;
-  UiSpec& uiSpec;
+  Layout::MeterSpec& meterSpec;
+  Layout::Spec& settings;
   std::string label { "" };
   float pad { 10 };
   float dotPad { 5 };
@@ -62,9 +62,9 @@ struct MeterBase : public juce::Component {
   int iHoldDot { 0 };
   bool hasScale { false };
 
-  MeterBase(MeterSpec& _meterSpec, UiSpec& _uiSpec)
-      : meterSpec(_meterSpec), uiSpec(_uiSpec) {
-    this->updateRelease(48000);
+  MeterBase(Layout::MeterSpec& _meterSpec, Layout::Spec& _settings)
+      : meterSpec(_meterSpec), settings(_settings) {
+    this->updateRelease(1);
     this->refresh();
   }
   ~MeterBase() override                  = default;
@@ -77,7 +77,7 @@ struct MeterBase : public juce::Component {
       juce::Graphics& g, int i, float fillX, float fillY, float fillDiameter) {
     if (i >= this->nActiveDotsPeak) {
       auto _opacity = uint8_t(255.0f * this->opacity);
-      g.setColour(juce::Colour((this->uiSpec.foregroundColour & 0x00FFFFFF)
+      g.setColour(juce::Colour((this->settings.foregroundColour & 0x00FFFFFF)
           | uint32_t(_opacity << 24u)));
       g.fillEllipse(fillX, fillY, fillDiameter, fillDiameter);
     }
@@ -87,7 +87,7 @@ struct MeterBase : public juce::Component {
       juce::Graphics& g, int i, float fillX, float fillY, float fillDiameter) {
     if (i == this->nActiveDotsPeak - 1) {
       auto _opacity = uint8_t(255.0f * this->fractPeak);
-      g.setColour(juce::Colour((this->uiSpec.foregroundColour & 0x00FFFFFF)
+      g.setColour(juce::Colour((this->settings.foregroundColour & 0x00FFFFFF)
           | uint32_t(_opacity << 24)));
       g.fillEllipse(fillX, fillY, fillDiameter, fillDiameter);
     }
@@ -98,7 +98,7 @@ struct MeterBase : public juce::Component {
   //     {
   //   if (i >= this->nActiveDotsRms) {
   //     // auto _opacity = uint8_t(255.0f * this->opacity);
-  //     // g.setColour(juce::Colour((this->uiSpec.foregroundColour &
+  //     // g.setColour(juce::Colour((this->settings.foregroundColour &
   //     0x00FFFFFF)
   //     //     | uint32_t(_opacity << 24)));
   //     g.setColour(juce::Colour(0xFFFF0000));
@@ -110,7 +110,7 @@ struct MeterBase : public juce::Component {
       juce::Graphics& g, int i, float fillX, float fillY, float fillDiameter) {
     if (i == this->iHoldDot && (this->meterSpec.hold_s != 0.0f)) {
       g.setColour(juce::Colour(
-          this->uiSpec.foregroundColour)); // & 0x00FFFFFF | 0x8F000000));
+          this->settings.foregroundColour)); // & 0x00FFFFFF | 0x8F000000));
       g.drawEllipse(fillX, fillY, fillDiameter, fillDiameter, 1);
     }
   }
@@ -119,7 +119,7 @@ struct MeterBase : public juce::Component {
 
   void paint(juce::Graphics& g) override {
     if (this->getWidth() <= 0) { return; }
-    g.setColour(juce::Colour(this->uiSpec.foregroundColour));
+    g.setColour(juce::Colour(this->settings.foregroundColour));
     g.setFont(this->fontSize);
     g.drawText(this->label,
         0,
@@ -137,7 +137,7 @@ struct MeterBase : public juce::Component {
     for (int i = 0; i < this->nDots; i++) {
       auto y     = float(this->pad + (float(i) + 1.0f) * this->dotDist);
       auto fillY = y + fillPad / 2;
-      g.setColour(juce::Colour(this->uiSpec.foregroundColour));
+      g.setColour(juce::Colour(this->settings.foregroundColour));
       // TODO: Calculate the width of the line.
       g.drawEllipse(this->pad, y, this->dotDiameter, this->dotDiameter, 1);
       this->fillDots(g, i, fillX, fillY, fillDiameter);
@@ -180,7 +180,7 @@ struct MeterBase : public juce::Component {
       this->fractPeak = 0;
     }
     auto w = float(this->getWidth());
-    if (!repaint || w == 0.0f) { w = this->uiSpec.meterWidth; }
+    if (!repaint || w == 0.0f) { w = this->settings.meterWidth; }
     this->pad         = w * 2.0f / 7.0f;
     this->dotDiameter = w * 3.0f / 7.0f;
     this->dotPad      = w * 2.0f / 7.0f;
@@ -192,8 +192,9 @@ struct MeterBase : public juce::Component {
     this->peakSensor.tRel_ms  = this->meterSpec.decay_s * 1000;
     this->peakSensor.tHold_ms = 100;
     this->peakSensor.reset(fs);
+    this->peakSensor.update();
     this->nHold_frames =
-        int(this->meterSpec.hold_s * this->uiSpec.meterRefreshRate_hz);
+        int(this->meterSpec.hold_s * this->settings.meterRefreshRate_hz);
   }
 
   virtual int calcActiveDots(float peak_db) {
@@ -220,12 +221,12 @@ struct MeterBase : public juce::Component {
 };
 
 struct Meter : public MeterBase {
-  Meter(MeterSpec& _meterSpec, UiSpec& _uiSpec)
+  Meter(Layout::MeterSpec& _meterSpec, Layout::Spec& _uiSpec)
       : MeterBase(_meterSpec, _uiSpec) { }
 };
 
 struct GrMeter : public MeterBase {
-  GrMeter(MeterSpec& _meterSpec, UiSpec& _uiSpec)
+  GrMeter(Layout::MeterSpec& _meterSpec, Layout::Spec& _uiSpec)
       : MeterBase(_meterSpec, _uiSpec) { }
   void fillDots(juce::Graphics& g,
       int i,
@@ -234,7 +235,7 @@ struct GrMeter : public MeterBase {
       float fillDiameter) override {
     if (i < this->nActiveDotsPeak) {
       auto _opacity = uint8_t(255.0f * this->opacity);
-      g.setColour(juce::Colour((this->uiSpec.foregroundColour & 0x00FFFFFF)
+      g.setColour(juce::Colour((this->settings.foregroundColour & 0x00FFFFFF)
           | uint32_t(_opacity << 24u)));
       g.fillEllipse(fillX, fillY, fillDiameter, fillDiameter);
     }
@@ -247,7 +248,7 @@ struct GrMeter : public MeterBase {
       float fillDiameter) override {
     if (i == this->nActiveDotsPeak) {
       auto _opacity = uint8_t(255.0f * this->fractPeak);
-      g.setColour(juce::Colour((this->uiSpec.foregroundColour & 0x00FFFFFF)
+      g.setColour(juce::Colour((this->settings.foregroundColour & 0x00FFFFFF)
           | uint32_t(_opacity << 24)));
       g.fillEllipse(fillX, fillY, fillDiameter, fillDiameter);
     }
@@ -266,7 +267,7 @@ struct GrMeter : public MeterBase {
       float fillDiameter) override {
     if (i == this->iHoldDot && (this->meterSpec.hold_s != 0.0f)) {
       g.setColour(juce::Colour(
-          this->uiSpec.foregroundColour)); // & 0x00FFFFFF | 0x8F000000));
+          this->settings.foregroundColour)); // & 0x00FFFFFF | 0x8F000000));
       g.drawEllipse(fillX, fillY, fillDiameter, fillDiameter, 1);
     }
   }
@@ -300,7 +301,7 @@ struct MeterScale : public juce::Component {
   void paint(juce::Graphics& g) override {
     auto offset =
         this->meter.pad + this->meter.dotPad / 2 + this->meter.dotDist;
-    g.setColour(juce::Colour(meter.uiSpec.foregroundColour));
+    g.setColour(juce::Colour(meter.settings.foregroundColour));
     g.setFont(this->meter.fontSize);
     for (size_t i = 0; i < size_t(this->meter.nDots); i++) {
       auto y = float(i) * this->meter.dotDist + offset;
@@ -339,12 +340,12 @@ template <typename T>
 struct StereoMeter : public StereoMeterBase {
   T l;
   T r;
-  UiSpec& spec;
+  Layout::Spec& settings;
   juce::Label label;
 
-  StereoMeter(MeterSpec& meterSpec, UiSpec& uiSpec)
-      : StereoMeterBase(), l(meterSpec, uiSpec), r(meterSpec, uiSpec),
-        spec(uiSpec), label(meterSpec.name, meterSpec.name) {
+  StereoMeter(Layout::MeterSpec& meterSpec, Layout::Spec& _settings)
+      : StereoMeterBase(), l(meterSpec, _settings), r(meterSpec, _settings),
+        settings(_settings), label(meterSpec.name, meterSpec.name) {
     this->addAndMakeVisible(this->label);
     this->addAndMakeVisible(this->l);
     this->addAndMakeVisible(this->r);
@@ -365,7 +366,7 @@ struct StereoMeter : public StereoMeterBase {
       return;
     }
     auto labelArea =
-        area.removeFromTop(int(this->l.uiSpec.labelHeight * this->uiScale));
+        area.removeFromTop(int(this->l.settings.labelHeight * this->uiScale));
     this->label.setFont(juce::FontOptions(this->fontSize));
     this->label.setBounds(labelArea);
     this->label.setJustificationType(juce::Justification::centredBottom);
@@ -390,7 +391,7 @@ struct MeterGroup : public juce::Component {
   std::vector<std::unique_ptr<StereoMeterBase>> meters;
   std::vector<std::unique_ptr<MeterScale>> scales;
   int nChs { 2 };
-  MeterGroup(UiSpec& uiSpec, std::vector<MeterSpec>& meterSpecs) {
+  MeterGroup(Layout::Spec& uiSpec, std::vector<Layout::MeterSpec>& meterSpecs) {
     for (auto& spec : meterSpecs) {
       std::unique_ptr<StereoMeterBase> meter;
       if (spec.invert) {
@@ -446,7 +447,7 @@ struct MeterGroup : public juce::Component {
   }
   float getMinimalWidth() const noexcept {
     if (!this->meters.size()) { return 0; }
-    return this->meters[0]->leftMeter().uiSpec.meterWidth
+    return this->meters[0]->leftMeter().settings.meterWidth
         * (float(this->meters.size()) * float(this->nChs)
             + float(this->scales.size()));
   }

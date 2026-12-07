@@ -10,10 +10,11 @@ struct ntTilt : public NtFx::Plugin {
   bool bypassEnable { false };
 
   ntTilt() {
-    this->primaryKnobs = {
+    this->layout.primaryKnobs = {
       { &this->filter.tilt_db, "Tilt", " dB/dec", -10, 10 }
     };
-    this->toggles = { { .p_val = &this->bypassEnable, .name = "Bypass" } };
+    this->layout.toggles = { { .p_val = &this->bypassEnable,
+        .name                         = "Bypass" } };
     this->updateDefaults();
   }
 
@@ -30,8 +31,5 @@ struct ntTilt : public NtFx::Plugin {
 
   void update() noexcept { this->filter.update(); }
 
-  void reset(signal_t fs) noexcept {
-    this->filter.reset(fs);
-    this->update();
-  }
+  void reset(signal_t fs) noexcept { this->filter.reset(fs); }
 };

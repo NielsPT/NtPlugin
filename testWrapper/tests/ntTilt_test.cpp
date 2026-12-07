@@ -23,7 +23,6 @@ struct EmphDeemph {
   void reset(signal_t fs) noexcept {
     this->emph.reset(fs);
     this->deemph.reset(fs);
-    this->update();
   }
 };
 

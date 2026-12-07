@@ -44,7 +44,7 @@ struct ntAdaptiveDeEsser : public NtFx::Plugin {
   bool bypassEnable { false };
 
   ntAdaptiveDeEsser() {
-    this->primaryKnobs = {
+    this->layout.primaryKnobs = {
       {
           .p_val    = &this->sc.fc_hz,
           .name     = "Frequency",
@@ -68,7 +68,7 @@ struct ntAdaptiveDeEsser : public NtFx::Plugin {
           .maxVal = 100,
       },
     };
-    this->secondaryKnobs = {
+    this->layout.secondaryKnobs = {
       {
           .p_val    = &this->dl.t_ms,
           .name     = "Lookahead",
@@ -132,20 +132,20 @@ struct ntAdaptiveDeEsser : public NtFx::Plugin {
           .maxVal = 40.0,
       },
     };
-    this->toggles = {
+    this->layout.toggles = {
       { .p_val = &this->sc.rmsEnable, .name = "RMS mode" },
       { .p_val = &this->extScEnable, .name = "Ext SC" },
       { .p_val = &this->sc.scListen, .name = "SC Listen" },
       { .p_val = &this->linkParams, .name = "Auto" },
       { .p_val = &this->bypassEnable, .name = "Bypass" },
     };
-    this->meters.push_back({
+    this->layout.meters.push_back({
         .name     = "GR",
         .dbPrDot  = 2,
         .invert   = true,
         .hasScale = true,
     });
-    this->radioButtons = {
+    this->layout.radioButtons = {
       {
           .p_val   = (int*)&this->order,
           .name    = "Filter type",
@@ -236,6 +236,5 @@ struct ntAdaptiveDeEsser : public NtFx::Plugin {
     this->sc.reset(fs);
     this->hpf1st.reset(fs);
     this->shelf2nd.reset(fs);
-    this->update();
   }
 };
