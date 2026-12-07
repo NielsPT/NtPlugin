@@ -13,7 +13,7 @@ BreakConstructorInitializers: BeforeColon
 AlwaysBreakTemplateDeclarations: Yes
 IndentPPDirectives: BeforeHash
 AlignConsecutiveAssignments:
-  Enabled: true
+  Enabled: false
   AcrossEmptyLines: false
   AcrossComments: false
 AlignConsecutiveMacros:

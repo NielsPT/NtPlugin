@@ -54,20 +54,20 @@ namespace Comp {
   template <typename t_sensorType, bool t_linDomain>
   struct SideChain {
     signal_t _fs { 1 };
-    t_sensorType sensor;                ///< Peak sensor for stereo signals
-    ScSettings settings;                ///< Side chain settings
-    signal_t thresh_lin  = signal_t(1); ///< Threshold in linear domain
-    signal_t ratio_lin   = signal_t(1); ///< Compression ratio in linear domain
-    signal_t knee_lin    = signal_t(1); ///< Knee width in linear domain
-    signal_t alphaAtt    = signal_t(0); ///< Attack coefficient
-    signal_t alphaRel    = signal_t(0); ///< Release coefficient
-    stereo_t stateFilter = stereo_t(0.0); ///< State filter for gain computation
-    SideChain()          = default;
-    SideChain(SideChain&)                  = default;
-    SideChain(SideChain&&)                 = default;
-    virtual ~SideChain()                   = default;
-    SideChain& operator=(SideChain const&) = default;
-    SideChain& operator=(SideChain&&)      = default;
+    t_sensorType sensor;          ///< Peak sensor for stereo signals
+    ScSettings settings;          ///< Side chain settings
+    signal_t thresh_lin { 1 };    ///< Threshold in linear domain
+    signal_t ratio_lin { 1 };     ///< Compression ratio in linear domain
+    signal_t knee_lin { 1 };      ///< Knee width in linear domain
+    signal_t alphaAtt { 0 };      ///< Attack coefficient
+    signal_t alphaRel { 0 };      ///< Release coefficient
+    stereo_t stateFilter { 0.0 }; ///< State filter for gain computation
+    // SideChain()          = default;
+    // SideChain(SideChain&)                  = default;
+    // SideChain(SideChain&&)                 = default;
+    // virtual ~SideChain()                   = default;
+    // SideChain& operator=(SideChain const&) = default;
+    // SideChain& operator=(SideChain&&)      = default;
 
     /**
      * @brief Process stereo audio signal

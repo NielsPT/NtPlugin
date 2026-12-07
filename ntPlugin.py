@@ -146,12 +146,9 @@ struct {plugin}  : public NtFx::Plugin {{
     return y;
   }}
 
-  void update() noexcept {{
-  }}
-
-void reset(signal_t fs) noexcept {{
-    this->update();
-  }}
+  void update() noexcept {{ }}
+  
+  void reset(signal_t fs) noexcept {{ }}
 }};
 """
     if cat:

@@ -23,7 +23,7 @@ struct ntUtils : public NtFx::Plugin {
     this->layout.primaryKnobs = {
       { &this->dl.t_ms, "Delay Time", " ms", 0, 10 },
       { &this->hpf.fc_hz, "HPF Frequency", " Hz", 0, 2000, 200 },
-      { &this->softClip.gain_db, "Drive", " dB", -24, 24 },
+      { &this->softClip.base.gain_db, "Drive", " dB", -24, 24 },
     };
     this->layout.toggles = {
       { &this->flipPhase, "Phase" },
@@ -36,7 +36,7 @@ struct ntUtils : public NtFx::Plugin {
       { &this->hpf.cascade.settings[0].q, "HPF Q", "", 0.5, 2, 1 },
       { &this->gain_db, "Trim", " dB", -24, 24 },
     };
-    this->softClip.gain_db = -24;
+    this->softClip.base.gain_db = -24;
     this->updateDefaults();
   }
 

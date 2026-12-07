@@ -70,10 +70,9 @@ struct ComponentBase {
 };
 
 /**
- * @brief Wraps two objects of type Component<signal_t> as a
- * Component<stereo_t> and calls through the both objects.
+ * @brief Wraps object as type ComponentBase<stereo_t> so it can be used in
+ * dynamic programs.
  *
- * @tparam signal_t Datatype for signal. Must be a floating point type.
  * @tparam component_t Type of Component to wrap.
  */
 template <typename component_t>

@@ -10,10 +10,10 @@
 #include <cstddef>
 
 struct ntReverb : public NtFx::Plugin {
-  static constexpr size_t nLate        = 32;
-  static constexpr size_t nEarly       = 16;
+  static constexpr size_t nLate = 32;
+  static constexpr size_t nEarly = 16;
   static constexpr double tEarlyMax_ms = 500;
-  static constexpr double tLateMax_ms  = 250;
+  static constexpr double tLateMax_ms = 250;
   NtFx::Reverb::DelayNetwork<nLate, tLateMax_ms> tail;
   NtFx::Reverb::EarlyReflections<nEarly, tEarlyMax_ms> early;
   NtFx::Delay::Long<100.0> dlPreEarly;
@@ -53,7 +53,7 @@ struct ntReverb : public NtFx::Plugin {
           {
               { &this->tail.tBegin_ms, "First", " ms", 3, tLateMax_ms / 2 },
               { &this->tail.tEnd_ms, "Last", " ms", 27, tLateMax_ms },
-              { &this->tailClip.gain_db, "Drive", " dB", -24, 24 },
+              { &this->tailClip.base.gain_db, "Drive", " dB", -24, 24 },
               { &this->dlPreTail.t_ms, "Predelay", " ms", 0, 100 },
           },
       },
@@ -83,20 +83,20 @@ struct ntReverb : public NtFx::Plugin {
     this->layout.primaryKnobs = {
       { &this->tail.t60_s, "Time", " s", 0.2, 20, 2 },
     };
-    this->tail.gDamp_db          = 0.8;
-    this->early.tEnd_ms          = 160;
-    this->tail.tBegin_ms         = 11;
-    this->tail.tEnd_ms           = 130;
-    this->lpf.fc_hz              = 20e3;
-    this->hpf.fc_hz              = 20;
-    this->early.decayDepth       = 0.7;
-    this->lpf.fc_hz              = 6e3;
-    this->tail.fDamp             = 2e3;
-    this->dlPreEarly.t_ms        = 20;
-    this->dlPreTail.t_ms         = 40;
-    this->tail.mod.fMod_hz       = 2;
+    this->tail.gDamp_db = 0.8;
+    this->early.tEnd_ms = 160;
+    this->tail.tBegin_ms = 11;
+    this->tail.tEnd_ms = 130;
+    this->lpf.fc_hz = 20e3;
+    this->hpf.fc_hz = 20;
+    this->early.decayDepth = 0.7;
+    this->lpf.fc_hz = 6e3;
+    this->tail.fDamp = 2e3;
+    this->dlPreEarly.t_ms = 20;
+    this->dlPreTail.t_ms = 40;
+    this->tail.mod.fMod_hz = 2;
     this->layout.spec.nGroupRows = 4;
-    this->layout.spec.knobWidth  = 200;
+    this->layout.spec.knobWidth = 200;
     this->layout.spec.maxColumns = 1;
     this->updateDefaults();
   }
@@ -112,9 +112,9 @@ struct ntReverb : public NtFx::Plugin {
     // auto yPreDelay = this->preDelayTail_ms.process(yHpf);
     auto xEarly = this->dlPreEarly.process(yHpf);
     auto yEarly = this->early.process(xEarly);
-    auto xTail  = this->dlPreTail.process(yHpf);
-    auto yTail  = this->tail.process(this->tailClip.process(xTail));
-    auto y      = yTail * gTail_lin + yEarly * gEarly_lin + x * gDry_lin;
+    auto xTail = this->dlPreTail.process(yHpf);
+    auto yTail = this->tail.process(this->tailClip.process(xTail));
+    auto y = yTail * gTail_lin + yEarly * gEarly_lin + x * gDry_lin;
     this->updatePeakLevel(1, y);
     return y;
   }
@@ -132,8 +132,8 @@ struct ntReverb : public NtFx::Plugin {
     conformBeginEnd(this->tail);
     conformBeginEnd(this->early);
     this->gEarly_lin = NtFx::invDb(this->gEarly_db);
-    this->gTail_lin  = NtFx::invDb(this->gTail_db);
-    this->gDry_lin   = NtFx::invDb(this->gDry_db);
+    this->gTail_lin = NtFx::invDb(this->gTail_db);
+    this->gDry_lin = NtFx::invDb(this->gDry_db);
     this->tail.update();
     this->early.update();
     this->dlPreEarly.update();

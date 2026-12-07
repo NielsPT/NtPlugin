@@ -38,7 +38,7 @@ namespace Gate {
   enum State { open, hold, release, closed };
 
   struct Sc {
-    PeakSensorMono sensor;
+    PeakSensor<signal_t> sensor;
     ScSettings settings;
     State state;
     signal_t _fs { 1 };
@@ -51,7 +51,7 @@ namespace Gate {
 
     stereo_t process(stereo_t x) noexcept {
       auto xSc = x.absMax();
-      auto y   = this->gateSc_db(xSc);
+      auto y = this->gateSc_db(xSc);
       return { y, y };
     }
 
@@ -67,9 +67,9 @@ namespace Gate {
     }
 
     void reset(signal_t fs) noexcept {
-      this->_fs            = fs;
-      _stateAtt            = -100;
-      _stateRel            = -100;
+      this->_fs = fs;
+      _stateAtt = -100;
+      _stateRel = -100;
       this->sensor.tRel_ms = 1;
       this->sensor.reset(fs);
     }
@@ -79,7 +79,7 @@ namespace Gate {
       auto x_db = NtFx::db(ySens);
       signal_t target_db { -1e-20 };
       if (x_db > this->settings.thresh_db) {
-        this->state      = State::open;
+        this->state = State::open;
         this->_holdCount = this->_nHold;
       } else {
         target_db = this->settings.range_db;
@@ -93,7 +93,7 @@ namespace Gate {
           this->_stateRel -= this->_slopeRel;
         }
       } else {
-        this->state     = State::closed;
+        this->state = State::closed;
         this->_stateRel = target_db;
       }
       // ensureFinite(this->_stateAtt);
