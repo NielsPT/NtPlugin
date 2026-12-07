@@ -144,41 +144,48 @@ namespace Clip {
     signal_t gain_db { 0 };
     signal_t gainIn_lin { 1 };
     signal_t gainOut_lin { 1 };
-    SoftBase()                           = default;
-    SoftBase(const SoftBase&)            = default;
-    SoftBase(SoftBase&&)                 = default;
-    virtual ~SoftBase()                  = default;
-    SoftBase& operator=(const SoftBase&) = default;
-    SoftBase& operator=(SoftBase&&)      = default;
+    // SoftBase()                           = default;
+    // SoftBase(const SoftBase&)            = default;
+    // SoftBase(SoftBase&&)                 = default;
+    // virtual ~SoftBase()                  = default;
+    // SoftBase& operator=(const SoftBase&) = default;
+    // SoftBase& operator=(SoftBase&&)      = default;
     void update() noexcept {
       this->gainIn_lin  = invDb(this->gain_db);
       this->gainOut_lin = 1 / invDb(this->gain_db);
       if (this->gain_db > 0) {
-        this->gainOut_lin = 1 / invDb(this->gain_db * 0.5);
+        this->gainOut_lin = 1 / invDb(this->gain_db * signal_t(0.5));
       }
     }
     void reset(signal_t fs) noexcept { }
   };
 
-  struct Hard : public SoftBase {
+  struct Hard {
+    SoftBase base;
     stereo_t process(stereo_t x) noexcept {
-      return hardStereo(x * this->gainIn_lin) * this->gainOut_lin;
+      return hardStereo(x * this->base.gainIn_lin) * this->base.gainOut_lin;
     }
+    void update() { this->base.update(); }
+    void reset(signal_t fs) noexcept { }
   };
 
-  struct Alt1 : public SoftBase {
+  struct Alt1 {
+    SoftBase base;
     stereo_t process(stereo_t x) noexcept {
-      return alt1Stereo(x * this->gainIn_lin) * this->gainOut_lin;
+      return alt1Stereo(x * this->base.gainIn_lin) * this->base.gainOut_lin;
     }
+    void update() { this->base.update(); }
+    void reset(signal_t fs) noexcept { }
   };
 
-  struct Second : public SoftBase {
+  struct Second {
+    SoftBase base;
     FirstOrder::Filter<FirstOrder::Shape::hpf> hpf;
     stereo_t process(stereo_t x) noexcept {
-      return hpf.process(secondStereo(x, this->gainIn_lin / 16));
+      return hpf.process(secondStereo(x, this->base.gainIn_lin / 16));
     }
     void update() noexcept {
-      this->SoftBase::update();
+      base.update();
       this->hpf.update();
     }
     void reset(signal_t fs) noexcept {
@@ -191,43 +198,50 @@ namespace Clip {
    * @brief Third order soft clipper wrapped in a Component.
    *
    */
-  struct Soft3 : public SoftBase {
+  struct Soft3 {
+    SoftBase base;
     stereo_t process(stereo_t x) noexcept {
-      return soft3rdStereo(x * this->gainIn_lin) * this->gainOut_lin;
+      return soft3rdStereo(x * this->base.gainIn_lin) * this->base.gainOut_lin;
     }
+    void update() { this->base.update(); }
+    void reset(signal_t fs) noexcept { }
   };
 
   /**
    * @brief Fifth order soft clipper wrapped in a Component.
    *
    */
-  struct Soft5 : public SoftBase {
+  struct Soft5 {
+    SoftBase base;
     stereo_t process(stereo_t x) noexcept {
-      return soft5thStereo(x * gainIn_lin) * gainOut_lin;
+      return soft5thStereo(x * this->base.gainIn_lin) * this->base.gainOut_lin;
     }
+    void update() { this->base.update(); }
+    void reset(signal_t fs) noexcept { }
   };
 
   /**
    * @brief Base class for soft clipper with rudimental antialiasing filter.
    *
    */
-  struct SoftAntialiasBase : public SoftBase {
+  struct SoftAntialiasBase {
+    SoftBase base;
     FirstOrder::Filter<FirstOrder::Shape::lpfZero> lpf;
     FirstOrder::Filter<FirstOrder::Shape::hpf> hpf;
     FirstOrder::Filter<FirstOrder::Shape::hpf> hpf2;
 
     bool bypass1Enable { true };
     bool bypass2Enable { true };
-    SoftAntialiasBase()                                    = default;
-    SoftAntialiasBase(const SoftAntialiasBase&)            = default;
-    SoftAntialiasBase(SoftAntialiasBase&&)                 = default;
-    ~SoftAntialiasBase() override                          = default;
-    SoftAntialiasBase& operator=(const SoftAntialiasBase&) = default;
-    SoftAntialiasBase& operator=(SoftAntialiasBase&&)      = default;
+    // SoftAntialiasBase()                                    = default;
+    // SoftAntialiasBase(const SoftAntialiasBase&)            = default;
+    // SoftAntialiasBase(SoftAntialiasBase&&)                 = default;
+    // ~SoftAntialiasBase() override                          = default;
+    // SoftAntialiasBase& operator=(const SoftAntialiasBase&) = default;
+    // SoftAntialiasBase& operator=(SoftAntialiasBase&&)      = default;
     void update() noexcept {
-      this->gainIn_lin  = invDb(this->gain_db);
-      this->gainOut_lin = 1 / invDb(this->gain_db);
-      if (this->gainOut_lin < 0.5) { this->gainOut_lin = 0.5; }
+      this->base.gainIn_lin  = invDb(this->base.gain_db);
+      this->base.gainOut_lin = 1 / invDb(this->base.gain_db);
+      if (this->base.gainOut_lin < 0.5) { this->base.gainOut_lin = 0.5; }
       this->lpf.update();
       this->hpf.update();
       this->hpf2.update();
@@ -246,24 +260,34 @@ namespace Clip {
    * @brief Third order soft clipper with rudimental antialiasing filter.
    *
    */
-  struct SoftAntialias3 : public SoftAntialiasBase {
+  struct SoftAntialias3 {
+    SoftAntialiasBase base;
     stereo_t process(stereo_t x) noexcept {
-      return soft3rdStereo(this->lpf.process(x) * gainIn_lin) * gainOut_lin
-          + this->hpf.process(x) * this->bypass1Enable
-          + this->hpf2.process(x) * this->bypass2Enable;
+      return soft3rdStereo(
+                 this->base.lpf.process(x) * this->base.base.gainIn_lin)
+          * this->base.base.gainOut_lin
+          + this->base.hpf.process(x) * this->base.bypass1Enable
+          + this->base.hpf2.process(x) * this->base.bypass2Enable;
     }
+    void update() { this->base.update(); }
+    void reset(signal_t fs) noexcept { this->base.reset(fs); }
   };
 
   /**
    * @brief Fifth order soft clipper with rudimental antialiasing filter.
    *
    */
-  struct SoftAntialias5 : public SoftAntialiasBase {
+  struct SoftAntialias5 {
+    SoftAntialiasBase base;
     stereo_t process(stereo_t x) noexcept {
-      return soft5thStereo(this->lpf.process(x) * gainIn_lin) * gainOut_lin
-          + this->hpf.process(x) * this->bypass1Enable
-          + this->hpf2.process(x) * this->bypass2Enable;
+      return soft5thStereo(
+                 this->base.lpf.process(x) * this->base.base.gainIn_lin)
+          * this->base.base.gainOut_lin
+          + this->base.hpf.process(x) * this->base.bypass1Enable
+          + this->base.hpf2.process(x) * this->base.bypass2Enable;
     }
+    void update() { this->base.update(); }
+    void reset(signal_t fs) noexcept { this->base.reset(fs); }
   };
 
 } // namespace Clip

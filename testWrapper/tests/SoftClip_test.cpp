@@ -13,9 +13,9 @@ int main() {
   NTFX_ADD_TEST(set, hardDefault, "sin1kHz");
   NTFX_ADD_TEST(set, hardDefault, "sin10kHz");
   NTFX_ADD_TEST(set, hardDefault, "dualSin100Hz10kHz");
-  auto hardPlus6Storage = std::make_unique<NtFx::Clip::Hard>();
-  auto& hardPlus6       = *hardPlus6Storage;
-  hardPlus6.gain_db     = 6;
+  auto hardPlus6Storage  = std::make_unique<NtFx::Clip::Hard>();
+  auto& hardPlus6        = *hardPlus6Storage;
+  hardPlus6.base.gain_db = 6;
   NTFX_ADD_TEST(set, hardPlus6, "linearSweep");
   NTFX_ADD_TEST(set, hardPlus6, "sin1kHz");
   auto thirdStorage = std::make_unique<NtFx::Clip::Soft3>();
@@ -31,14 +31,14 @@ int main() {
   NTFX_ADD_TEST(set, thirdAntialiasDefault, "impulse");
   auto thirdAntialiasOneBypassStorage =
       std::make_unique<NtFx::Clip::SoftAntialias3>();
-  auto& thirdAntialiasOneBypass         = *thirdAntialiasOneBypassStorage;
-  thirdAntialiasOneBypass.bypass2Enable = false;
+  auto& thirdAntialiasOneBypass              = *thirdAntialiasOneBypassStorage;
+  thirdAntialiasOneBypass.base.bypass2Enable = false;
   NTFX_ADD_TEST(set, thirdAntialiasOneBypass, "impulse");
   auto thirdAntialiasNoBypassStorage =
       std::make_unique<NtFx::Clip::SoftAntialias3>();
-  auto& thirdAntialiasNoBypass         = *thirdAntialiasNoBypassStorage;
-  thirdAntialiasNoBypass.bypass1Enable = false;
-  thirdAntialiasNoBypass.bypass2Enable = false;
+  auto& thirdAntialiasNoBypass              = *thirdAntialiasNoBypassStorage;
+  thirdAntialiasNoBypass.base.bypass1Enable = false;
+  thirdAntialiasNoBypass.base.bypass2Enable = false;
   NTFX_ADD_TEST(set, thirdAntialiasNoBypass, "impulse");
   auto secondDefaultStorage = std::make_unique<NtFx::Clip::Second>();
   auto secondDefault        = *secondDefaultStorage;
