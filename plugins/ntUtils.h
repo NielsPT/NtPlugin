@@ -35,7 +35,6 @@ struct ntUtils : public NtFx::Plugin {
               { &this->delayEnable, "Delay" },
               { &this->hpfEnable, "HPF" },
               { &this->clipEnable, "Clip" },
-              { .p_val = &this->bypassEnable, .name = "Bypass" },
           },
       },
     };
@@ -44,11 +43,12 @@ struct ntUtils : public NtFx::Plugin {
       { &this->gain_db, "Trim", " dB", -24, 24 },
     };
     this->layout.radioButtons = {
-      { &this->clipOrder, "Clip mode", { "Third", "Fifth" } },
+      { &this->clipOrder, "Clip Mode", { "Third", "Fifth" } },
     };
     this->layout.toggles = {
       { &this->phL, "Phase L" },
       { &this->phL, "Phase R" },
+      { &this->bypassEnable, "Bypass" },
     };
     this->clip5.base.gain_db = -24;
     this->updateDefaults();
@@ -79,33 +79,11 @@ struct ntUtils : public NtFx::Plugin {
   }
 
   void update() noexcept {
-    if (this->delayEnable) {
-      this->activateParameter("Delay Time");
-    } else {
-      this->deactivateParameter("Delay Time");
-    }
-    if (this->hpfEnable) {
-      this->activateParameter("HPF Frequency");
-      this->activateParameter("HPF Q");
-    } else {
-      this->deactivateParameter("HPF Frequency");
-      this->deactivateParameter("HPF Q");
-    }
-    if (this->clipEnable) {
-      this->activateParameter("Drive");
-      this->activateParameter("Clip mode");
-    } else {
-      this->deactivateParameter("Drive");
-      this->deactivateParameter("Clip mode");
-    }
-    this->deactivateParameter(NtFx::mangleName("tg", "Settings", "Bypass"));
-    // if (this->monoMode) {
-    //   this->deactivateParameter(NtFx::mangleName("tg", "Settings", "Phase
-    //   R"));
-    // } else {
-    //   this->activateParameter(NtFx::mangleName("tg", "Settings", "Phase
-    //   R"));
-    // }
+    this->setParameterActive("Delay Time", this->delayEnable);
+    this->setParameterActive("HPF Frequency", this->hpfEnable);
+    this->setParameterActive("HPF Q", this->hpfEnable);
+    this->setParameterActive("Drive", this->clipEnable);
+    this->setParameterActive("Clip Mode", this->clipEnable);
     this->gain_lin = NtFx::invDb(this->gain_db);
     this->dl.update();
     this->hpf.update();
@@ -115,7 +93,6 @@ struct ntUtils : public NtFx::Plugin {
   void reset(signal_t fs) noexcept {
     this->dl.reset(fs);
     this->hpf.reset(fs);
-    // this->softClip.reset(fs);
-    if (this->monoMode) { this->deactivateParameter("Phase R"); }
+    this->setParameterActive("Phase R", this->monoMode);
   }
 };

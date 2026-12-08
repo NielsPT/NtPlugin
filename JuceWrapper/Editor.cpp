@@ -574,6 +574,25 @@ void Editor::_placeSmallTogglesArea(juce::Rectangle<int>& area) {
       this->radioButtons);
   this->_placeSmallToggles(
       _area, lo.toggleSets.size(), this->toggleSetLabels, this->toggleSets);
+  for (size_t i = 0; i < lo.radioButtons.size(); i++) {
+    if (!lo.radioButtons[i].isActive) {
+      this->radioButtonLabels[i]->setColour(
+          juce::Label::ColourIds::textColourId, juce::Colours::grey);
+    } else {
+      this->radioButtonLabels[i]->setColour(
+          juce::Label::ColourIds::textColourId,
+          juce::Colour(lo.spec.foregroundColour));
+    }
+  }
+  for (size_t i = 0; i < lo.toggleSets.size(); i++) {
+    if (!lo.toggleSets[i].isActive) {
+      this->toggleSetLabels[i]->setColour(
+          juce::Label::ColourIds::textColourId, juce::Colours::grey);
+    } else {
+      this->toggleSetLabels[i]->setColour(juce::Label::ColourIds::textColourId,
+          juce::Colour(lo.spec.foregroundColour));
+    }
+  }
 }
 
 template <typename T>
@@ -587,6 +606,7 @@ void Editor::_placeSmallToggles(juce::Rectangle<int>& area,
     area.removeFromTop(int(this->_pad));
     labels[i]->setBounds(
         area.removeFromTop(int(lo.spec.labelHeight * this->uiScale)));
+
     _toggles[i]->uiScale = this->uiScale;
     _toggles[i]->updateUi();
     _toggles[i]->setBounds(
