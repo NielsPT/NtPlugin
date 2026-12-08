@@ -46,22 +46,22 @@ struct ToggleSetBase : public juce::Component, public juce::ChangeBroadcaster {
     return p_toggle;
   }
 
-  virtual void updateToggleStates(size_t) { }
+  virtual void updateToggleStates(size_t) = 0;
 
   void resized() override { this->updateUi(); }
 
   void updateUi() {
     auto area = this->getLocalBounds();
-    auto w    = area.getWidth();
-    auto h    = area.getHeight();
-    auto n    = this->toggles.size();
+    auto w = area.getWidth();
+    auto h = area.getHeight();
+    auto n = this->toggles.size();
     if (!w || !h || !n) { return; }
     int pad = int(3.0f * this->uiScale);
     for (size_t i = 0; i < n; i++) {
-      auto p_toggle      = this->toggles[i].get();
-      p_toggle->colour   = _uiSpec.foregroundColour;
+      auto p_toggle = this->toggles[i].get();
+      p_toggle->colour = _uiSpec.foregroundColour;
       p_toggle->fontSize = this->_uiSpec.defaultFontSize * this->uiScale;
-      auto toggleArea    = area.removeFromTop(
+      auto toggleArea = area.removeFromTop(
           int(this->_uiSpec.radioButtonHeight * this->uiScale));
       toggleArea.reduce(pad, pad);
       p_toggle->setBounds(toggleArea);
@@ -76,8 +76,8 @@ struct ToggleSet : public ToggleSetBase {
   ToggleSet(Layout::ToggleSetSpec spec, Layout::Spec& uiSpec)
       : ToggleSetBase(uiSpec), _spec(spec) {
     for (size_t i = 0; i < spec.toggles.size(); i++) {
-      auto p_toggle     = this->makeToggle(spec.toggles[i].name, i);
-      auto pp_toggle    = p_toggle.get();
+      auto p_toggle = this->makeToggle(spec.toggles[i].name, i);
+      auto pp_toggle = p_toggle.get();
       p_toggle->onClick = [this, pp_toggle]() {
         DBG("Onclick toggle '" << pp_toggle->getName()
                                << "': " << int(pp_toggle->getToggleState()));
@@ -86,8 +86,14 @@ struct ToggleSet : public ToggleSetBase {
       toggles.push_back(std::move(p_toggle));
     }
   }
-  ToggleSet(ToggleSet&&)            = delete;
-  ~ToggleSet()                      = default;
+
+  void updateToggleStates(size_t i) override {
+    this->toggles[i]->setEnabled(
+        this->_spec.isActive && this->_spec.toggles[i].isActive);
+  }
+
+  ToggleSet(ToggleSet&&) = delete;
+  ~ToggleSet() override = default;
   ToggleSet& operator=(ToggleSet&&) = delete;
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ToggleSet)
 };
@@ -98,14 +104,14 @@ struct RadioButtonSet : public ToggleSetBase {
   RadioButtonSet(Layout::RadioButtonSetSpec& spec, Layout::Spec& uiSpec)
       : ToggleSetBase(uiSpec), _spec(spec) {
     for (size_t i = 0; i < spec.options.size(); i++) {
-      auto option   = spec.options[i];
+      auto option = spec.options[i];
       auto p_toggle = this->makeToggle(option, i);
       if (!this->_spec._id) {
         this->_spec._id = ++_s_id;
         p_toggle->setRadioGroupId(
             this->_spec._id, juce::NotificationType::dontSendNotification);
       }
-      auto pp_toggle    = p_toggle.get();
+      auto pp_toggle = p_toggle.get();
       p_toggle->onClick = [this, pp_toggle]() {
         if (*this->_spec.p_val == pp_toggle->_id) {
           if (!pp_toggle->getToggleState()) {
@@ -122,8 +128,8 @@ struct RadioButtonSet : public ToggleSetBase {
       this->toggles.push_back(std::move(p_toggle));
     }
   }
-  RadioButtonSet(RadioButtonSet&&)            = delete;
-  ~RadioButtonSet()                           = default;
+  RadioButtonSet(RadioButtonSet&&) = delete;
+  ~RadioButtonSet() = default;
   RadioButtonSet& operator=(RadioButtonSet&&) = delete;
 
   void updateToggleStates(size_t i) override {
@@ -134,6 +140,7 @@ struct RadioButtonSet : public ToggleSetBase {
       this->toggles[i]->setToggleState(
           true, juce::NotificationType::sendNotificationSync);
     }
+    this->toggles[i]->setEnabled(this->_spec.isActive);
   }
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RadioButtonSet)

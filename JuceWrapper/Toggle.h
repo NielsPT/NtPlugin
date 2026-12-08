@@ -39,29 +39,30 @@ public:
   void paintButton(juce::Graphics& g,
       const bool isMouseOver,
       const bool isMouseDown) override {
-    auto h            = this->getHeight();
+    auto h = this->getHeight();
     float outPadScale = 0.95;
-    float dRing       = h * outPadScale;
-    auto x            = (h - dRing) / 2;
-    auto y            = (h - dRing) / 2;
+    float dRing = h * outPadScale;
+    auto x = (h - dRing) / 2;
+    auto y = (h - dRing) / 2;
     g.setColour(juce::Colour(this->colour));
+    if (!this->isEnabled()) { g.setOpacity(0.5); }
     juce::Rectangle<float> r1(x, y, dRing, dRing);
     g.drawEllipse(r1, h / 50.0);
     float inPadScale = outPadScale * 0.6;
-    float dDot       = h * inPadScale;
-    float xDot       = x + (dRing - dDot) / 2;
-    float yDot       = y + (dRing - dDot) / 2;
+    float dDot = h * inPadScale;
+    float xDot = x + (dRing - dDot) / 2;
+    float yDot = y + (dRing - dDot) / 2;
     juce::Rectangle<float> r2(xDot, yDot, dDot, dDot);
-    if (this->getToggleState()) {
-      g.setOpacity(0.7);
-      g.fillEllipse(r2);
-      g.setOpacity(1.0);
-    }
     g.drawEllipse(r2, h / 100.0);
     x = (h + dRing) / 2 + h * 0.2;
     juce::Rectangle<float> r3(x, 0, 100, h);
     g.setFont(juce::FontOptions(this->fontSize));
     g.drawText(this->getButtonText(), r3, juce::Justification::centredLeft);
+    if (this->getToggleState()) {
+      g.setOpacity(0.7);
+      if (!this->isEnabled()) { g.setOpacity(0.4); }
+      g.fillEllipse(r2);
+    }
   }
 
   JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Toggle)

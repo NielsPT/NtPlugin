@@ -39,7 +39,7 @@
 
 namespace NtFx {
 struct MeterBase : public juce::Component {
-  PeakHoldSensorMono<192 * 8 * 100> peakSensor;
+  PeakHoldSensor<192 * 8 * 100, signal_t> peakSensor;
   Layout::MeterSpec& meterSpec;
   Layout::Spec& settings;
   std::string label { "" };
@@ -67,11 +67,11 @@ struct MeterBase : public juce::Component {
     this->updateRelease(1);
     this->refresh();
   }
-  ~MeterBase() override                  = default;
-  MeterBase(const MeterBase&)            = delete;
+  ~MeterBase() override = default;
+  MeterBase(const MeterBase&) = delete;
   MeterBase& operator=(const MeterBase&) = delete;
-  MeterBase(MeterBase&&)                 = delete;
-  MeterBase& operator=(MeterBase&&)      = delete;
+  MeterBase(MeterBase&&) = delete;
+  MeterBase& operator=(MeterBase&&) = delete;
 
   virtual void fillDots(
       juce::Graphics& g, int i, float fillX, float fillY, float fillDiameter) {
@@ -127,15 +127,15 @@ struct MeterBase : public juce::Component {
         this->getWidth(),
         int(this->fontSize),
         juce::Justification::centred);
-    auto fillPad      = float(this->getWidth()) * 4.0f / 35.0f;
+    auto fillPad = float(this->getWidth()) * 4.0f / 35.0f;
     auto fillDiameter = this->dotDiameter - fillPad;
     if (fillDiameter < 0) { return; }
-    auto fillX      = this->pad + fillPad / 2;
-    this->nDots     = int((float(this->getHeight()) - 3.0f * this->dotPad)
+    auto fillX = this->pad + fillPad / 2;
+    this->nDots = int((float(this->getHeight()) - 3.0f * this->dotPad)
         / (this->dotDiameter + this->dotPad));
     this->minVal_db = -float(this->nDots) * this->meterSpec.dbPrDot;
     for (int i = 0; i < this->nDots; i++) {
-      auto y     = float(this->pad + (float(i) + 1.0f) * this->dotDist);
+      auto y = float(this->pad + (float(i) + 1.0f) * this->dotDist);
       auto fillY = y + fillPad / 2;
       g.setColour(juce::Colour(this->settings.foregroundColour));
       // TODO: Calculate the width of the line.
@@ -157,7 +157,7 @@ struct MeterBase : public juce::Component {
 
   void refresh(bool repaint = true) {
     // ensureFinite(this->peakVal_lin);
-    float ySens   = this->sensor();
+    float ySens = this->sensor();
     float peak_db = NtFx::db(ySens);
     // float rms_db  = NtFx::db(this->rmsVal_lin);
 
@@ -181,15 +181,15 @@ struct MeterBase : public juce::Component {
     }
     auto w = float(this->getWidth());
     if (!repaint || w == 0.0f) { w = this->settings.meterWidth; }
-    this->pad         = w * 2.0f / 7.0f;
+    this->pad = w * 2.0f / 7.0f;
     this->dotDiameter = w * 3.0f / 7.0f;
-    this->dotPad      = w * 2.0f / 7.0f;
-    this->dotDist     = this->dotDiameter + this->dotPad;
+    this->dotPad = w * 2.0f / 7.0f;
+    this->dotDist = this->dotDiameter + this->dotPad;
     if (repaint) { this->repaint(); }
   }
 
   void updateRelease(signal_t fs) {
-    this->peakSensor.tRel_ms  = this->meterSpec.decay_s * 1000;
+    this->peakSensor.tRel_ms = this->meterSpec.decay_s * 1000;
     this->peakSensor.tHold_ms = 100;
     this->peakSensor.reset(fs);
     this->peakSensor.update();
@@ -206,16 +206,16 @@ struct MeterBase : public juce::Component {
 
   virtual void refreshPeakHold(float peak_db) {
     if (peak_db > this->holdVal_db) {
-      this->holdVal_db         = peak_db;
-      this->iHoldDot           = this->nActiveDotsPeak - 1;
+      this->holdVal_db = peak_db;
+      this->iHoldDot = this->nActiveDotsPeak - 1;
       this->holdCounter_frames = 0;
       return;
     }
     this->holdCounter_frames++;
     if (this->holdCounter_frames > this->nHold_frames) {
       this->holdCounter_frames = 0;
-      this->holdVal_db         = this->minVal_db;
-      this->iHoldDot           = this->nActiveDotsPeak - 1;
+      this->holdVal_db = this->minVal_db;
+      this->iHoldDot = this->nActiveDotsPeak - 1;
     }
   }
 };
@@ -281,16 +281,16 @@ struct GrMeter : public MeterBase {
 
   void refreshPeakHold(float peak_db) override {
     if (peak_db < this->holdVal_db) {
-      this->holdVal_db         = peak_db;
-      this->iHoldDot           = this->nActiveDotsPeak - 1;
+      this->holdVal_db = peak_db;
+      this->iHoldDot = this->nActiveDotsPeak - 1;
       this->holdCounter_frames = 0;
       return;
     }
     this->holdCounter_frames++;
     if (this->holdCounter_frames > this->nHold_frames) {
       this->holdCounter_frames = 0;
-      this->holdVal_db         = this->meterSpec.maxVal_db;
-      this->iHoldDot           = this->nActiveDotsPeak - 1;
+      this->holdVal_db = this->meterSpec.maxVal_db;
+      this->iHoldDot = this->nActiveDotsPeak - 1;
     }
   }
 };
@@ -323,17 +323,17 @@ struct StereoMeterBase : public juce::Component {
   bool hasScale { false };
   bool onlyShowLeft { false };
 
-  StereoMeterBase()                                     = default;
-  ~StereoMeterBase() override                           = default;
-  StereoMeterBase(const StereoMeterBase&)               = delete;
-  StereoMeterBase& operator=(const StereoMeterBase&)    = delete;
-  StereoMeterBase(StereoMeterBase&&)                    = delete;
-  StereoMeterBase& operator=(StereoMeterBase&&)         = delete;
-  virtual MeterBase& leftMeter() noexcept               = 0;
-  virtual MeterBase& rightMeter() noexcept              = 0;
+  StereoMeterBase() = default;
+  ~StereoMeterBase() override = default;
+  StereoMeterBase(const StereoMeterBase&) = delete;
+  StereoMeterBase& operator=(const StereoMeterBase&) = delete;
+  StereoMeterBase(StereoMeterBase&&) = delete;
+  StereoMeterBase& operator=(StereoMeterBase&&) = delete;
+  virtual MeterBase& leftMeter() noexcept = 0;
+  virtual MeterBase& rightMeter() noexcept = 0;
   virtual void refresh(stereo_t xPeak /*, Audio xRms*/) = 0;
-  virtual void updateRelease(signal_t fs)               = 0;
-  virtual int labelHeight() const noexcept              = 0;
+  virtual void updateRelease(signal_t fs) = 0;
+  virtual int labelHeight() const noexcept = 0;
 };
 
 template <typename T>
@@ -359,7 +359,7 @@ struct StereoMeter : public StereoMeterBase {
   void updateUi() {
     this->l.fontSize = this->fontSize;
     this->r.fontSize = this->fontSize;
-    auto area        = getLocalBounds();
+    auto area = getLocalBounds();
     if (this->onlyShowLeft) {
       this->l.setBounds(area);
       this->l.label = this->l.meterSpec.name;
@@ -402,7 +402,7 @@ struct MeterGroup : public juce::Component {
       this->addAndMakeVisible(meter.get());
       if (spec.hasScale) {
         meter->hasScale = true;
-        auto scale      = std::make_unique<MeterScale>(meter->leftMeter());
+        auto scale = std::make_unique<MeterScale>(meter->leftMeter());
         this->addAndMakeVisible(scale.get());
         scales.push_back(std::move(scale));
       }
@@ -420,12 +420,12 @@ struct MeterGroup : public juce::Component {
     this->meters[idx]->refresh(xPeak /*, xRms*/);
   }
   void updateUi() noexcept {
-    auto area       = this->getLocalBounds();
+    auto area = this->getLocalBounds();
     auto totalWidth = area.getWidth();
     auto scaleWidth = totalWidth
         / (int(this->meters.size()) * this->nChs + int(this->scales.size()));
     auto meterWidth = scaleWidth * this->nChs;
-    size_t iScale   = 0;
+    size_t iScale = 0;
     for (auto& m : this->meters) {
       m->setBounds(area.removeFromLeft(meterWidth));
       if (m->hasScale) {

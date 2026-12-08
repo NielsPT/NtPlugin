@@ -41,11 +41,11 @@ namespace NtFx {
  * @tparam signal_t Basic datatype for audio signal.
  */
 struct Plugin {
-  Plugin()                    = default;
-  Plugin(Plugin&&)            = delete;
-  Plugin(Plugin&)             = delete;
-  virtual ~Plugin()           = default;
-  Plugin& operator=(Plugin&)  = delete;
+  Plugin() = default;
+  Plugin(Plugin&&) = delete;
+  Plugin(Plugin&) = delete;
+  virtual ~Plugin() = default;
+  Plugin& operator=(Plugin&) = delete;
   Plugin& operator=(Plugin&&) = delete;
 
   // /**
@@ -59,7 +59,7 @@ struct Plugin {
    */
   std::array<stereo_t, Layout::nMetersMax> peakLevels;
 
-  Layout::Ui layout;
+  Layout::Layout layout;
 
   /**
    * @brief Session tempo. Automatically updated by wrapper.
@@ -161,14 +161,14 @@ struct Plugin {
   void setParameterActive(std::string name, bool val) {
     for (auto& param : this->layout.primaryKnobs) {
       if (param.name == name) {
-        param.isActive      = val;
+        param.isActive = val;
         this->uiNeedsUpdate = true;
         return;
       }
     }
     for (auto& param : this->layout.secondaryKnobs) {
       if (param.name == name) {
-        param.isActive      = val;
+        param.isActive = val;
         this->uiNeedsUpdate = true;
         return;
       }
@@ -176,40 +176,47 @@ struct Plugin {
     for (auto& group : this->layout.knobGroups) {
       for (auto& param : group.primaryKnobs) {
         if (mangleName("kg", group.name, param.name) == name) {
-          param.isActive      = val;
+          param.isActive = val;
           this->uiNeedsUpdate = true;
           return;
         }
       }
     }
-    // for (auto& param : this->layout.toggles) {
-    //   if (param.name == name) {
-    //     param.isActive      = false;
-    //     this->uiNeedsUpdate = true;
-    //     return;
-    //   }
-    // }
-    // for (auto& param : this->layout.dropdowns) {
-    //   if (param.name == name) {
-    //     param.isActive      = false;
-    //     this->uiNeedsUpdate = true;
-    //     return;
-    //   }
-    // }
-    // for (auto& param : this->layout.radioButtons) {
-    //   if (param.name == name) {
-    //     param.isActive      = false;
-    //     this->uiNeedsUpdate = true;
-    //     return;
-    //   }
-    // }
-    // for (auto& param : this->layout.toggleSets) {
-    //   if (param.name == name) {
-    //     param.isActive      = false;
-    //     this->uiNeedsUpdate = true;
-    //     return;
-    //   }
-    // }
+    for (auto& param : this->layout.toggles) {
+      if (param.name == name) {
+        param.isActive = val;
+        this->uiNeedsUpdate = true;
+        return;
+      }
+    }
+    for (auto& param : this->layout.dropdowns) {
+      if (param.name == name) {
+        param.isActive = val;
+        this->uiNeedsUpdate = true;
+        return;
+      }
+    }
+    for (auto& param : this->layout.radioButtons) {
+      if (param.name == name) {
+        param.isActive = val;
+        this->uiNeedsUpdate = true;
+        return;
+      }
+    }
+    for (auto& group : this->layout.toggleSets) {
+      if (group.name == name) {
+        group.isActive = val;
+        this->uiNeedsUpdate = true;
+        return;
+      }
+      for (auto& t : group.toggles) {
+        if (NtFx::mangleName("tg", group.name, t.name) == name) {
+          t.isActive = val;
+          this->uiNeedsUpdate = true;
+          return;
+        }
+      }
+    }
     assert(!bool("Parameter not found."));
   }
 
@@ -290,7 +297,7 @@ struct Plugin {
     if (idx >= this->layout.meters.size()) { return def; }
     if (this->layout.meters[idx].invert) { def = signal_t(1); }
     // ensureFinite(this->peakLevels[idx]);
-    auto tmp              = this->peakLevels[idx];
+    auto tmp = this->peakLevels[idx];
     this->peakLevels[idx] = signal_t(def);
     return tmp;
   }

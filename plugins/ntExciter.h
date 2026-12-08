@@ -39,7 +39,7 @@ struct ntExciter : public NtFx::Plugin {
     this->layout.primaryKnobs = {
       { &this->flt1.settings.fc_hz, "Frequency", " Hz", 20, 20e3, 2e3 },
       { &this->flt1.settings.q, "Q", "", 0.5, 10, 2 },
-      { &this->clip.gain_db, "Drive", " dB", 0, 48 },
+      { &this->clip.base.gain_db, "Drive", " dB", 0, 48 },
       { &this->gain_db, "Gain", " dB", 0, 18 },
     };
     this->layout.toggles = {
@@ -48,7 +48,7 @@ struct ntExciter : public NtFx::Plugin {
     };
     this->flt1.settings.shape = NtFx::Biquad::Shape::bpf;
     this->flt2.settings.shape = NtFx::Biquad::Shape::bpf;
-    this->flt1.settings.q     = 2;
+    this->flt1.settings.q = 2;
     this->updateDefaults();
   }
 
@@ -69,8 +69,8 @@ struct ntExciter : public NtFx::Plugin {
 
   void update() noexcept {
     this->flt2.settings.fc_hz = this->flt1.settings.fc_hz * 3;
-    this->flt2.settings.q     = this->flt1.settings.q;
-    this->gain_lin            = NtFx::invDb(this->gain_db) - 1;
+    this->flt2.settings.q = this->flt1.settings.q;
+    this->gain_lin = NtFx::invDb(this->gain_db) - 1;
     this->flt1.update();
     this->flt2.update();
     this->clip.update();

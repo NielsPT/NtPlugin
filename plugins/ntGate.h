@@ -46,102 +46,98 @@ struct ntGate : public NtFx::Plugin {
   ntGate() {
     this->layout.primaryKnobs = {
       {
-          .p_val  = &this->sc.settings.thresh_db,
-          .name   = "Threshold",
+          .p_val = &this->sc.settings.thresh_db,
+          .name = "Threshold",
           .suffix = " dB",
           .minVal = -60,
           .maxVal = 0,
       },
       {
-          .p_val  = &this->sc.settings.range_db,
-          .name   = "Range",
+          .p_val = &this->sc.settings.range_db,
+          .name = "Range",
           .suffix = " dB",
           .minVal = -60,
           .maxVal = -0.0,
       },
       {
-          .p_val    = &this->sc.settings.tAtt_ms,
-          .name     = "Attack",
-          .suffix   = " ms",
-          .minVal   = 0.01,
-          .maxVal   = 100,
+          .p_val = &this->sc.settings.tAtt_ms,
+          .name = "Attack",
+          .suffix = " ms",
+          .minVal = 0.01,
+          .maxVal = 100,
           .midPoint = 10,
       },
       {
-          .p_val    = &this->sc.settings.tHold_ms,
-          .name     = "Hold",
-          .suffix   = " ms",
-          .minVal   = 0.01,
-          .maxVal   = 1000.0,
+          .p_val = &this->sc.settings.tHold_ms,
+          .name = "Hold",
+          .suffix = " ms",
+          .minVal = 0.01,
+          .maxVal = 1000.0,
           .midPoint = 100,
       },
       {
-          .p_val    = &this->sc.settings.tRel_ms,
-          .name     = "Release",
-          .suffix   = " ms",
-          .minVal   = 10.0,
-          .maxVal   = 1000.0,
+          .p_val = &this->sc.settings.tRel_ms,
+          .name = "Release",
+          .suffix = " ms",
+          .minVal = 10.0,
+          .maxVal = 1000.0,
           .midPoint = 100,
       },
     };
     this->layout.secondaryKnobs = {
       {
-          .p_val  = &this->dl.t_ms,
-          .name   = "Lookahead",
+          .p_val = &this->dl.t_ms,
+          .name = "Lookahead",
           .suffix = " ms",
           .minVal = 0,
           .maxVal = 10,
       },
       {
-          .p_val    = &this->ignoreSc.settings.thresh_db,
-          .name     = "Ignore Sens",
-          .suffix   = " dB",
-          .minVal   = -80,
-          .maxVal   = 0,
-          .isActive = false,
+          .p_val = &this->ignoreSc.settings.thresh_db,
+          .name = "Ignore Sens",
+          .suffix = " dB",
+          .minVal = -80,
+          .maxVal = 0,
       },
       {
-          .p_val    = &this->hpf.settings.fc_hz,
-          .name     = "SC HPF",
-          .suffix   = " Hz",
-          .minVal   = 20,
-          .maxVal   = 20e3,
+          .p_val = &this->hpf.settings.fc_hz,
+          .name = "SC HPF",
+          .suffix = " Hz",
+          .minVal = 20,
+          .maxVal = 20e3,
           .logScale = true,
       },
       {
-          .p_val    = &this->lpf.settings.fc_hz,
-          .name     = "SC LPF",
-          .suffix   = " Hz",
-          .minVal   = 20,
-          .maxVal   = 20e3,
+          .p_val = &this->lpf.settings.fc_hz,
+          .name = "SC LPF",
+          .suffix = " Hz",
+          .minVal = 20,
+          .maxVal = 20e3,
           .logScale = true,
       },
       {
-          .p_val    = &this->flt.fc_hz,
-          .name     = "Xover",
-          .suffix   = " Hz",
-          .minVal   = 200,
-          .maxVal   = 20e3,
+          .p_val = &this->flt.fc_hz,
+          .name = "Xover",
+          .suffix = " Hz",
+          .minVal = 200,
+          .maxVal = 20e3,
           .logScale = true,
-          .isActive = false,
       },
       {
-          .p_val    = &this->scHf.settings.tHold_ms,
-          .name     = "HF Hold",
-          .suffix   = " ms",
-          .minVal   = 0.1,
-          .maxVal   = 1000,
+          .p_val = &this->scHf.settings.tHold_ms,
+          .name = "HF Hold",
+          .suffix = " ms",
+          .minVal = 0.1,
+          .maxVal = 1000,
           .midPoint = 100,
-          .isActive = false,
       },
       {
-          .p_val    = &this->scHf.settings.tRel_ms,
-          .name     = "HF Release",
-          .suffix   = " ms",
-          .minVal   = 0.1,
-          .maxVal   = 1000,
+          .p_val = &this->scHf.settings.tRel_ms,
+          .name = "HF Release",
+          .suffix = " ms",
+          .minVal = 0.1,
+          .maxVal = 1000,
           .midPoint = 100,
-          .isActive = false,
       },
     };
     this->layout.toggles = {
@@ -151,8 +147,8 @@ struct ntGate : public NtFx::Plugin {
     };
     this->layout.radioButtons = {
       {
-          .p_val   = (int*)&this->scMode,
-          .name    = "Side Chain",
+          .p_val = (int*)&this->scMode,
+          .name = "Side Chain",
           .options = { "Internal", "External", "Ignore" },
       },
     };
@@ -162,17 +158,17 @@ struct ntGate : public NtFx::Plugin {
       { .name = "GR", .dbPrDot = 1, .invert = true },
       { .name = "HF GR", .dbPrDot = 1, .invert = true, .hasScale = true },
     };
-    this->sc.settings.tAtt_ms            = 1;
-    this->ignoreSc.settings.knee_db      = 3;
-    this->ignoreSc.settings.ratio        = 20;
-    this->ignoreSc.settings.tAtt_ms      = 0.1;
-    this->ignoreSc.settings.tRel_ms      = 20;
+    this->sc.settings.tAtt_ms = 1;
+    this->ignoreSc.settings.knee_db = 3;
+    this->ignoreSc.settings.ratio = 20;
+    this->ignoreSc.settings.tAtt_ms = 0.1;
+    this->ignoreSc.settings.tRel_ms = 20;
     this->ignoreSc.settings.tPeakHold_ms = 10;
-    this->ignoreSc.settings.thresh_db    = -20;
-    this->hpf.settings.fc_hz             = 200;
-    this->lpf.settings.fc_hz             = 2000;
-    this->dl.t_ms                        = 1;
-    this->sc.settings.range_db           = -24;
+    this->ignoreSc.settings.thresh_db = -20;
+    this->hpf.settings.fc_hz = 200;
+    this->lpf.settings.fc_hz = 2000;
+    this->dl.t_ms = 1;
+    this->sc.settings.range_db = -24;
     this->updateDefaults();
   }
 
@@ -197,16 +193,16 @@ struct ntGate : public NtFx::Plugin {
       this->updatePeakLevel(1, yLpf);
       return yLpf;
     }
-    auto gr   = this->sc.process(yLpf);
+    auto gr = this->sc.process(yLpf);
     auto grHf = gr;
-    auto xGr  = x;
+    auto xGr = x;
     if (this->lookaheadEnable) { xGr = xDl; }
     auto y = xGr * gr;
     if (this->hfAccelEnable) {
-      grHf         = this->scHf.process(yLpf);
-      auto A       = grHf / gr;
+      grHf = this->scHf.process(yLpf);
+      auto A = grHf / gr;
       flt.gain_lin = A.absMax();
-      y            = this->flt.process(xGr) * gr;
+      y = this->flt.process(xGr) * gr;
     }
     this->updatePeakLevel(1, y);
     this->updatePeakLevel(2, gr);
@@ -244,8 +240,8 @@ struct ntGate : public NtFx::Plugin {
     this->sc.update();
     this->ignoreSc.update();
     this->scHf.settings.thresh_db = this->sc.settings.thresh_db;
-    this->scHf.settings.range_db  = this->sc.settings.range_db;
-    this->scHf.settings.tAtt_ms   = this->sc.settings.tAtt_ms;
+    this->scHf.settings.range_db = this->sc.settings.range_db;
+    this->scHf.settings.tAtt_ms = this->sc.settings.tAtt_ms;
     if (this->scHf.settings.tHold_ms > this->sc.settings.tHold_ms) {
       this->scHf.settings.tHold_ms = this->sc.settings.tHold_ms;
     }

@@ -10,10 +10,13 @@
 struct ntUtils : public NtFx::Plugin {
   NtFx::Delay::Short<10.0> dl;
   NtFx::Biquad::ButterHpfThird hpf;
-  NtFx::Clip::Soft5 softClip;
+  NtFx::Clip::Soft3 clip3;
+  NtFx::Clip::Soft5 clip5;
   signal_t gain_db { 0 };
   signal_t gain_lin { 1 };
-  bool flipPhase { false };
+  int clipOrder { 1 };
+  bool phL { false };
+  bool phR { false };
   bool delayEnable { false };
   bool hpfEnable { false };
   bool clipEnable { false };
@@ -23,20 +26,31 @@ struct ntUtils : public NtFx::Plugin {
     this->layout.primaryKnobs = {
       { &this->dl.t_ms, "Delay Time", " ms", 0, 10 },
       { &this->hpf.fc_hz, "HPF Frequency", " Hz", 0, 2000, 200 },
-      { &this->softClip.base.gain_db, "Drive", " dB", -24, 24 },
+      { &this->clip5.base.gain_db, "Drive", " dB", -24, 24 },
     };
-    this->layout.toggles = {
-      { &this->flipPhase, "Phase" },
-      { &this->delayEnable, "Delay" },
-      { &this->hpfEnable, "HPF" },
-      { &this->clipEnable, "Clip" },
-      { .p_val = &this->bypassEnable, .name = "Bypass" },
+    this->layout.toggleSets = {
+      {
+          "Settings",
+          {
+              { &this->delayEnable, "Delay" },
+              { &this->hpfEnable, "HPF" },
+              { &this->clipEnable, "Clip" },
+              { .p_val = &this->bypassEnable, .name = "Bypass" },
+          },
+      },
     };
     this->layout.secondaryKnobs = {
       { &this->hpf.cascade.settings[0].q, "HPF Q", "", 0.5, 2, 1 },
       { &this->gain_db, "Trim", " dB", -24, 24 },
     };
-    this->softClip.base.gain_db = -24;
+    this->layout.radioButtons = {
+      { &this->clipOrder, "Clip mode", { "Third", "Fifth" } },
+    };
+    this->layout.toggles = {
+      { &this->phL, "Phase L" },
+      { &this->phL, "Phase R" },
+    };
+    this->clip5.base.gain_db = -24;
     this->updateDefaults();
   }
 
@@ -50,8 +64,15 @@ struct ntUtils : public NtFx::Plugin {
     auto y = x;
     if (this->delayEnable) { y = yDl; }
     if (this->hpfEnable) { y = this->hpf.process(y); }
-    if (this->clipEnable) { y = this->softClip.process(y); }
-    if (this->flipPhase) { y = -y; }
+    if (this->clipEnable) {
+      if (this->clipOrder == 0) {
+        y = this->clip3.process(y);
+      } else {
+        y = this->clip5.process(y);
+      }
+    }
+    if (this->phL) { y.l = -y.l; }
+    if (this->phR) { y.r = -y.r; }
     y *= this->gain_lin;
     this->updatePeakLevel(1, y);
     return y;
@@ -72,18 +93,29 @@ struct ntUtils : public NtFx::Plugin {
     }
     if (this->clipEnable) {
       this->activateParameter("Drive");
+      this->activateParameter("Clip mode");
     } else {
       this->deactivateParameter("Drive");
+      this->deactivateParameter("Clip mode");
     }
+    this->deactivateParameter(NtFx::mangleName("tg", "Settings", "Bypass"));
+    // if (this->monoMode) {
+    //   this->deactivateParameter(NtFx::mangleName("tg", "Settings", "Phase
+    //   R"));
+    // } else {
+    //   this->activateParameter(NtFx::mangleName("tg", "Settings", "Phase
+    //   R"));
+    // }
     this->gain_lin = NtFx::invDb(this->gain_db);
     this->dl.update();
     this->hpf.update();
-    this->softClip.update();
+    this->clip5.update();
   }
 
   void reset(signal_t fs) noexcept {
     this->dl.reset(fs);
     this->hpf.reset(fs);
     // this->softClip.reset(fs);
+    if (this->monoMode) { this->deactivateParameter("Phase R"); }
   }
 };

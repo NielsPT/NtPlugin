@@ -69,9 +69,9 @@ struct ntSoftClip : public NtFx::Plugin {
           },
       },
     };
-    this->lpf.fc_hz        = 22e3;
+    this->lpf.fc_hz = 22e3;
     this->preemphLpf.fc_hz = 20;
-    this->deemphHpf.fc_hz  = 20;
+    this->deemphHpf.fc_hz = 20;
     this->updateDefaults();
   }
 
@@ -110,7 +110,7 @@ struct ntSoftClip : public NtFx::Plugin {
       break;
     }
     auto yDeemph = this->deemphHpf.process(yClip);
-    stereo_t y   = this->postTilt.process(yDeemph) * this->trim_lin;
+    stereo_t y = this->postTilt.process(yDeemph) * this->trim_lin;
     if (this->lpfEnable) { y = this->lpf.process(y); }
     this->updatePeakLevel(1, y);
     return y;
@@ -118,14 +118,14 @@ struct ntSoftClip : public NtFx::Plugin {
 
   void update() noexcept {
     this->_preemphGain_lin = this->deemphHpf.fc_hz / 20 - 1;
-    this->trim_lin         = NtFx::invDb(this->trim_db);
-    this->clipA3.gain_db   = this->gain_db;
-    this->clipA5.gain_db   = this->gain_db;
+    this->trim_lin = NtFx::invDb(this->trim_db);
+    this->clipA3.base.base.gain_db = this->gain_db;
+    this->clipA5.base.base.gain_db = this->gain_db;
     // this->second.gain_db = this->gain_db;
-    this->clip3.gain_db = this->gain_db;
-    this->clip5.gain_db = this->gain_db;
-    this->hard.gain_db  = this->gain_db;
-    this->alt1.gain_db  = this->gain_db;
+    this->clip3.base.gain_db = this->gain_db;
+    this->clip5.base.gain_db = this->gain_db;
+    this->hard.base.gain_db = this->gain_db;
+    this->alt1.base.gain_db = this->gain_db;
     this->clipA3.update();
     this->clipA5.update();
     // this->second.update();

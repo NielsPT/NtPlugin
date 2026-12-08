@@ -126,7 +126,7 @@ struct Editor : public juce::AudioProcessorEditor,
   void _initToggle(NtFx::Toggle* p_toggle, NtFx::Layout::ToggleSpec& spec);
   void _initToggleGroup(NtFx::Layout::ToggleSetSpec& spec);
   void _initDropDown(
-      NtFx::Layout::DropDownSpec& p_spec, bool addToTitleBar = false);
+      NtFx::Layout::DropdownSpec& p_spec, bool addToTitleBar = false);
   void _initRadioButton(NtFx::Layout::RadioButtonSetSpec& spec);
   void _initWindowSize();
   void _initWindowWidth(int nCols);

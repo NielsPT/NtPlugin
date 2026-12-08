@@ -43,13 +43,11 @@ namespace Layout {
     std::string suffix { "" };   ///< Added to the end of value label for knob.
     signal_t minVal { 0.0 };     ///< Starting level of knob.
     signal_t maxVal { 1.0 };     ///< End level of knob,
-    signal_t midPoint {
-      0.0
-    }; ///< Sets the middel of the knob. 0 for don't care.
-    bool logScale { false }; ///< Call setLogScale at construction.
-    bool isActive { true };  ///< Gray out knob and make it unresponsive.
-    signal_t _defaultVal;    ///< Default value. Set by updateDefaults().
-    void setLogScale() {     ///< Sets midPoint for logarithmic scale.
+    signal_t midPoint { 0.0 };   ///< Sets the center value. 0 for don't care.
+    bool logScale { false };     ///< Set midPoint to log scale at construction.
+    bool isActive { true };      ///< Gray out knob and make it unresponsive.
+    signal_t _defaultVal;        ///< Default value. Set by updateDefaults().
+    void setLogScale() {         ///< Sets midPoint for logarithmic scale.
       this->midPoint = gcem::sqrt(this->minVal * this->maxVal);
     }
   };
@@ -71,6 +69,7 @@ namespace Layout {
     bool* p_val; ///< Pointer to value the knob represents. Used to bind to UI.
     /** Name of knob, used for IDs and label in UI. */
     std::string name;
+    bool isActive { true }; ///< Gray out knob and make it unresponsive.
     bool _defaultVal { false };
   };
 
@@ -82,6 +81,7 @@ namespace Layout {
   struct ToggleSetSpec {
     std::string name;
     std::vector<ToggleSpec> toggles;
+    bool isActive { true }; ///< Gray out knob and make it unresponsive.
   };
 
   constexpr int nMetersMax = 8; ///< Size of meter peak level array and thus max
@@ -112,12 +112,13 @@ namespace Layout {
     int* p_val { nullptr };
     std::string name; ///< Name of drop down, used for label and id.
     std::vector<std::string> options; ///< Vector of options in the drop down.
-    bool hideName { false };
-    int _defaultVal { 0 }; ///< Index of default option.
+    bool hideName { false }; ///< Hide name of dropdown. N/A for radiobuttons.
+    bool isActive { true };  ///< Gray out knob and make it unresponsive.
+    int _defaultVal { 0 };
     int _id { 0 };
   };
 
-  typedef OptionsSpec DropDownSpec;
+  typedef OptionsSpec DropdownSpec;
   typedef OptionsSpec RadioButtonSetSpec;
 
   /**
@@ -125,24 +126,22 @@ namespace Layout {
    *
    */
   struct TitleBarSpec {
-    std::vector<DropDownSpec> dropdowns {
+    std::vector<DropdownSpec> dropdowns {
       {
           nullptr,
           "UI Scale",
           { "50%", "75%", "100%", "125%", "150%", "175%", "200%" },
           false,
+          true,
           2,
       },
       { nullptr, "Theme", { "Light", "Dark" }, false, 1 },
       {
           nullptr,
           "Oversampling",
-          { "disable",
-
-              "FIR 2X HQ",
-              "FIR 4X HQ",
-              "FIR 8X HQ" },
+          { "disable", "FIR 2X HQ", "FIR 4X HQ", "FIR 8X HQ" },
           false,
+          true,
           0,
       },
     };
@@ -186,7 +185,7 @@ namespace Layout {
     bool includeSecondaryKnobs { true }; ///< Enable row below the main grid.
   };
 
-  struct Ui {
+  struct Layout {
     /**
      * @brief Specification for UI. Modify this to change the look of your
      * plugin.
@@ -213,7 +212,7 @@ namespace Layout {
     /**
      * @brief vector of DropDowns to be displayed
      */
-    std::vector<DropDownSpec> dropdowns;
+    std::vector<DropdownSpec> dropdowns;
 
     /**
      * @brief vector of toggles to be displayed at the bottom of the UI.
