@@ -26,12 +26,12 @@ import platform
 import json
 import time
 from copy import deepcopy
-import multiprocessing as mp
-from itertools import repeat
-import numpy as np
-from matplotlib import pyplot as p
-from scipy import signal as s
-import colorednoise as cn
+lazy import multiprocessing as mp
+lazy from itertools import repeat
+lazy import numpy as np
+lazy from matplotlib import pyplot as p
+lazy from scipy import signal as s
+lazy import colorednoise as cn
 
 SEPARATOR = "."
 EXPECTED_DIR = "in"

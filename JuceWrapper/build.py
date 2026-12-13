@@ -169,20 +169,21 @@ def updatePluginHeader(plugins: list[str]) -> bool:
   #include NTFX_PLUGIN_FILE
 #endif
 """
+    pluginsInFile = []
     if not os.path.exists(PLUGIN_H_FILE):
         with open(PLUGIN_H_FILE, "w", encoding="utf-8") as f:
+            print(f"{BLUE}Creating file '{PLUGIN_H_FILE}'.{BLACK}")
             f.write(tmp)
-    with open(PLUGIN_H_FILE, "r", encoding="utf-8") as f:
-        lines = f.readlines()
-    pluginsInFile = []
-    for line in lines:
-        if not line.startswith("#include") and ".h" in line:
-            continue
-        plugin = (
-            line.replace("#include \"plugins/", "").replace(".h\"", "").strip()
-        )
-        if plugin not in pluginsInFile:
-            pluginsInFile += [plugin]
+    else:
+        with open(PLUGIN_H_FILE, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+        for line in lines:
+            if not line.startswith("#include") and ".h" in line:
+                continue
+            plugin = line.replace("#include \"plugins/", "")
+            plugin.replace(".h\"", "").strip()
+            if plugin not in pluginsInFile:
+                pluginsInFile += [plugin]
     with open(PLUGIN_H_FILE, "a", encoding="utf-8") as f:
         for plugin in plugins:
             if plugin not in pluginsInFile:

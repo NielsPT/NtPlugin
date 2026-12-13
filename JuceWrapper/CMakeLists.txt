@@ -166,7 +166,8 @@ endif()
 target_sources(${NTFX_PLUGIN}
   PRIVATE
   Editor.cpp
-  Processor.cpp)
+  Processor.cpp
+)
 
 # `target_compile_definitions` adds some preprocessor definitions to our target. In a Projucer
 # project, these might be passed in the 'Preprocessor Definitions' field. JUCE modules also make use
@@ -202,7 +203,8 @@ target_compile_definitions(${NTFX_PLUGIN}
   DONT_SET_USING_JUCE_NAMESPACE=1
   JUCE_DONT_DECLARE_PROJECTINFO=1
   NTFX_PLUGIN=${NTFX_PLUGIN}
-  NTFX_PLUGIN_FILE=${NTFX_PLUGIN_FILE})
+  NTFX_PLUGIN_FILE=${NTFX_PLUGIN_FILE}
+)
 
 # If your target needs extra binary assets, you can add them here. The first argument is the name of
 # a new static library target that will include all the binary resources. There is an optional
@@ -262,7 +264,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     COMMAND ${VENV_PYTHON} -c
     "from ntPlugin import build; build.storeManual('${NTFX_PLUGIN}')"
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/..
-    VERBATIM)
+    VERBATIM
+  )
 else()
   add_custom_target(ntfx_store_manual ALL
     COMMAND ${VENV_PYTHON} -c
@@ -272,6 +275,13 @@ else()
     VERBATIM
   )
 endif()
+
+execute_process(
+  COMMAND ${VENV_PYTHON} -c
+  "from ntPlugin import build; build.updatePluginHeader(['${NTFX_PLUGIN}'])"
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/..
+)
+
 # `juce_generate_juce_header` will create a JuceHeader.h for a given target, which will be generated
 # into your build tree. This should be included with `#include "JuceHeader.h"`. The include path for
 # this header will be automatically added to the target. The main function of the JuceHeader is to
